@@ -1,0 +1,82 @@
+export type WithWho = 'together' | 'solo' | 'work' | 'friends'
+
+export interface Rating {
+  score: number
+  comment: string
+  updatedAt: number
+}
+
+export interface Place {
+  id: string
+  name: string
+  category: string
+  status: 'visited' | 'wishlist'
+  area: string
+  phone: string
+  menuUrl: string
+  mapsUrl: string
+  priceLevel: number // 0 when we don't know
+  tags: string[]
+  orderNote: string
+  neverAgain: boolean
+  ratings: Record<string, Rating>
+  wishSource: string
+  addedBy: string
+  createdAt: number
+}
+
+export type PlaceData = Omit<Place, 'id'>
+
+export interface Visit {
+  id: string
+  placeId: string
+  date: string // YYYY-MM-DD
+  withWho: WithWho
+  note: string
+  createdBy: string
+}
+
+export type VisitData = Omit<Visit, 'id'>
+
+export interface Category {
+  name: string
+  color: string
+  icon: string
+}
+
+export interface Config {
+  categories: Category[]
+  togetherOnly: boolean
+}
+
+export interface AppUser {
+  uid: string
+  name: string
+}
+
+export interface ImportEntry {
+  place: PlaceData
+  visits: Omit<VisitData, 'placeId'>[]
+}
+
+export interface Snapshot {
+  places: Place[]
+  visits: Visit[]
+  config: Partial<Config>
+}
+
+// both the Google Sheet layer and the demo layer implement this
+export interface Backend {
+  watchAuth(cb: (user: AppUser | null) => void): () => void
+  signIn(name?: string, passcode?: string): Promise<void>
+  signOut(): Promise<void>
+  watch(cb: (snap: Snapshot) => void, onError: (err: Error) => void): () => void
+  savePlace(id: string | null, data: PlaceData): Promise<string>
+  patchPlace(id: string, patch: Partial<PlaceData>): Promise<void>
+  deletePlace(id: string, visitIds: string[]): Promise<void>
+  setRating(placeId: string, uid: string, rating: Rating): Promise<void>
+  addVisit(visit: VisitData): Promise<void>
+  deleteVisit(id: string): Promise<void>
+  saveConfig(patch: Partial<Config>): Promise<void>
+  importAll(entries: ImportEntry[]): Promise<void>
+}

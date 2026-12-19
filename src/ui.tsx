@@ -1,0 +1,121 @@
+import type { ReactNode } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { avgRating, categoryOf, fmtDate, fmtScore, tilt } from './lib'
+import { useStore } from './store'
+import type { Category, Place } from './types'
+
+const PATHS: Record<string, ReactNode> = {
+  coffee: <><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" /><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" /><path d="M8 4v2M12 4v2" /></>,
+  food: <path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2.5 5-2.5 8H17v10" />,
+  dessert: <><path d="M8 11a4 4 0 1 1 8 0z" /><path d="M8 11l4 10 4-10" /></>,
+  bakery: <><path d="M4 14a4 4 0 0 1 2-7.5 6 6 0 0 1 12 0A4 4 0 0 1 20 14v5H4z" /><path d="M9 14v5M15 14v5" /></>,
+  cinema: <><rect x="3" y="7" width="18" height="12" rx="2" /><path d="M3 11h18M8 7l2 4M13 7l2 4" /></>,
+  star: <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z" />,
+  ball: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+  tree: <><path d="M12 3l6 8h-3l4 6H5l4-6H6z" /><path d="M12 17v4" /></>,
+  pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
+  heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  chart: <path d="M5 20V10M12 20V4M19 20v-7" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
+  dice: <><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="15.5" cy="15.5" r="1" /></>,
+  phone: <path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z" />,
+  menu: <><path d="M6 3h12v18H6z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
+  x: <path d="M6 6l12 12M18 6L6 18" />,
+}
+
+export function Icon({ name, size = 22, label }: { name: string; size?: number; label?: string }) {
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+      strokeLinecap="round" strokeLinejoin="round"
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    >
+      {PATHS[name] ?? PATHS.star}
+    </svg>
+  )
+}
+
+export function Badge({ category, size = 38, rotate = -6, filled }: { category: Category; size?: number; rotate?: number; filled?: boolean }) {
+  return (
+    <span
+      className="badge"
+      style={{ width: size, height: size, transform: `rotate(${rotate}deg)`, background: filled ? category.color : '#fff' }}
+    >
+      <Icon name={category.icon} size={Math.round(size * 0.53)} label={category.name} />
+    </span>
+  )
+}
+
+export function BackButton({ to }: { to?: string }) {
+  const navigate = useNavigate()
+  return (
+    <button className="round" aria-label="Back" onClick={() => (to ? navigate(to) : navigate(-1))}>
+      <Icon name="back" />
+    </button>
+  )
+}
+
+export function Nav() {
+  const items = [
+    { to: '/', label: 'Places', icon: 'pin' },
+    { to: '/wish', label: 'Want to go', icon: 'heart' },
+    { to: '/add', label: 'Add', icon: 'plus' },
+    { to: '/stats', label: 'Stats', icon: 'chart' },
+  ]
+  return (
+    <nav className="nav">
+      {items.map((item) => (
+        <NavLink key={item.to} to={item.to} end={item.to === '/'}>
+          <span className="nav-pill"><Icon name={item.icon} /></span>
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+export function ratingLine(place: Place, nameOf: (uid: string) => string, myUid: string) {
+  const entries = Object.entries(place.ratings)
+  if (!entries.length) return 'Not rated yet'
+  // show mine first
+  entries.sort(([a], [b]) => Number(b === myUid) - Number(a === myUid))
+  return entries.map(([uid, r]) => `${nameOf(uid)} ${fmtScore(r.score)}`).join(', ')
+}
+
+export function PlaceTile({ place }: { place: Place }) {
+  const { config, stats, nameOf, user } = useStore()
+  const cat = categoryOf(config, place.category)
+  const s = stats.get(place.id)
+  return (
+    <Link to={`/place/${place.id}`} className="tile" style={{ background: cat.color }}>
+      <span className="row between top">
+        <Badge category={cat} rotate={tilt(place.id)} />
+        <span className="display count">{s?.count ?? 0}</span>
+      </span>
+      <span className="col">
+        <span className="display tile-name">{place.name}</span>
+        <span className="small">{s?.last ? `Last on ${fmtDate(s.last)}` : 'No visits counted'}</span>
+        <span className="small strong">{ratingLine(place, nameOf, user.uid)}</span>
+      </span>
+    </Link>
+  )
+}
+
+export function Chips({ options, value, onChange }: { options: string[]; value: string; onChange(v: string): void }) {
+  return (
+    <div className="chips">
+      {options.map((opt) => (
+        <button key={opt} className={'chip' + (opt === value ? ' on' : '')} aria-pressed={opt === value} onClick={() => onChange(opt)}>
+          {opt}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export const averageText = (place: Place) => {
+  const avg = avgRating(place)
+  return avg == null ? '' : `Rated ${fmtScore(Math.round(avg * 10) / 10)} on average`
+}
