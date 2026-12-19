@@ -27,9 +27,8 @@ The script creates the `places`, `visits` and `config` tabs by itself the first 
 
 ### 3. Each phone
 
-Open the site, type your name and the passcode. After that, add it to the home screen (iPhone: Share > Add to Home Screen. Android: the three dots > Add to Home screen).
+Open the site, pick your name and type the passcode. After that, add it to the home screen (iPhone: Share > Add to Home Screen. Android: the three dots > Add to Home screen).
 
-Use the same name every time. Ratings are saved under it.
 
 ## Load the history
 
