@@ -2,7 +2,46 @@ import { useState, type FormEvent } from 'react'
 import { backend } from '../store'
 import { Icon } from '../ui'
 
-const PEOPLE = ['Mhmd', 'Rimo']
+const PEOPLE = [
+  { name: 'Mhmd', color: '#FFE14D', tilt: -8 },
+  { name: 'Rimo', color: '#FF9EBB', tilt: 7 },
+]
+
+function NamePicker({ value, onChange }: { value: string; onChange(name: string): void }) {
+  const [open, setOpen] = useState(false)
+  const picked = PEOPLE.find((p) => p.name === value)
+
+  return (
+    <div
+      className="picker"
+      onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+    >
+      <button type="button" className="picker-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="initial" style={{ background: picked?.color ?? '#fff', transform: `rotate(${picked?.tilt ?? -8}deg)` }}>
+          {picked ? picked.name[0] : '?'}
+        </span>
+        {picked ? picked.name : <span className="picker-hint">Who are you?</span>}
+        <span className="chev"><Icon name="down" size={24} /></span>
+      </button>
+      {open && (
+        <div className="picker-menu" role="listbox" aria-label="Who are you?">
+          {PEOPLE.map((p) => (
+            <button
+              key={p.name} type="button" role="option" aria-selected={p.name === value} className="picker-option"
+              style={p.name === value ? { background: p.color } : undefined}
+              onClick={() => { onChange(p.name); setOpen(false) }}
+            >
+              <span className="initial" style={{ background: p.color, transform: `rotate(${p.tilt}deg)` }}>{p.name[0]}</span>
+              {p.name}
+              {p.name === value && <span className="chev"><Icon name="heart" size={22} /></span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function SignIn() {
   const [name, setName] = useState('')
@@ -12,6 +51,10 @@ export default function SignIn() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (!name) {
+      setError('Pick your name first.')
+      return
+    }
     setError('')
     setBusy(true)
     try {
@@ -29,12 +72,7 @@ export default function SignIn() {
       </span>
       <h1>Our places</h1>
       <p>Everywhere we've been, and where to go next.</p>
-      <label className="field wide">Who are you?
-        <select className="input" required value={name} onChange={(e) => setName(e.target.value)}>
-          <option value="" disabled>Choose your name</option>
-          {PEOPLE.map((person) => <option key={person} value={person}>{person}</option>)}
-        </select>
-      </label>
+      <NamePicker value={name} onChange={(picked) => { setName(picked); setError('') }} />
       <label className="field wide">Passcode
         <input className="input" required type="password" value={passcode} autoComplete="current-password" placeholder="The word you two share" onChange={(e) => setPasscode(e.target.value)} />
       </label>

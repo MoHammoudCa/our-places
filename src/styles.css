@@ -190,3 +190,27 @@ input[type='range'] { accent-color: var(--ink); height: 32px; }
 
 .wide { width: 100%; text-align: left; }
 .btn.wide { text-align: center; }
+
+/* name picker on the sign-in screen */
+.picker { position: relative; width: 100%; }
+.picker-btn, .picker-option {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  font: 800 22px var(--display); text-align: left;
+}
+.picker-btn { min-height: 64px; padding: 8px 14px; border: var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+.picker-hint { color: #5a5a5a; }
+.chev { margin-left: auto; display: flex; transition: transform 0.15s; }
+.picker-btn[aria-expanded='true'] .chev { transform: rotate(180deg); }
+.picker-menu {
+  position: absolute; left: 0; right: 0; top: calc(100% + 10px); z-index: 5;
+  padding: 8px; border: var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 6px;
+  animation: pop 0.16s ease-out;
+}
+.picker-option { min-height: 58px; padding: 6px 10px; border: 0; border-radius: 14px; background: none; }
+.picker-option:hover { background: #f1f1f1; }
+.initial {
+  flex: none; width: 42px; height: 42px; border: var(--line); border-radius: 50%;
+  display: grid; place-items: center; font: 800 22px/1 var(--display);
+}
+@keyframes pop { from { transform: translateY(-6px) scale(0.96); opacity: 0; } }
