@@ -1,5 +1,5 @@
 import { SHEET_API } from './config'
-import type { AppUser, Backend, Config, Place, PlaceData, Rating, Snapshot, Visit } from './types'
+import type { AppUser, Backend, Config, Place, PlaceData, Rating, Show, Snapshot, Visit } from './types'
 
 // The Google Sheet is the database. apps-script/Code.gs answers these requests.
 // Changes show up here straight away and are sent to the sheet in the background;
@@ -15,11 +15,15 @@ type Op =
 
 const ME = 'ourplaces.me'
 const KEY = 'ourplaces.key'
+const CACHE = 'ourplaces.cache'
+// movies and series live in the config tab as one row each ("show:<id>" plus the details as JSON),
+// so the sheet's script didn't need changing to store them
+const SHOW = 'show:'
 
 let authListener: ((user: AppUser | null) => void) | null = null
 let dataListener: ((snap: Snapshot) => void) | null = null
 let errorListener: ((err: Error) => void) | null = null
-let state: Snapshot = { places: [], visits: [], config: {} }
+let state: Snapshot = { places: [], visits: [], shows: [], config: {} }
 let queue: Promise<unknown> = Promise.resolve()
 let pending = 0
 
@@ -32,13 +36,24 @@ function storedUser(): AppUser | null {
 
 async function call(body: object, key = localStorage.getItem(KEY)) {
   // text/plain on purpose: Apps Script can't answer the preflight a JSON content type would trigger
-  const res = await fetch(SHEET_API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ ...body, key }),
-  })
-  if (!res.ok) throw new Error("Couldn't reach the sheet.")
-  const data = await res.json()
+  // give up after a while so a dead connection shows an error and not an endless loading screen
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 40000)
+  let data
+  try {
+    const res = await fetch(SHEET_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...body, key }),
+      signal: abort.signal,
+    })
+    if (!res.ok) throw new Error()
+    data = await res.json()
+  } catch {
+    throw new Error("Couldn't reach the sheet. Check your connection and try again.")
+  } finally {
+    clearTimeout(timer)
+  }
   if (data.error) throw new Error(data.error === 'wrong passcode' ? 'Wrong passcode.' : data.error)
   return data
 }
@@ -73,13 +88,19 @@ function placeRow(id: string, p: Partial<PlaceData>) {
 
 function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[] }): Snapshot {
   const config: Partial<Config> = {}
+  const shows: Show[] = []
   for (const row of data.config) {
     if (row.id === 'categories') config.categories = parse(row.value, [])
     if (row.id === 'togetherOnly') config.togetherOnly = row.value === 'true'
+    if (row.id.startsWith(SHOW)) {
+      const show = parse<Partial<Show> | null>(row.value, null)
+      if (show?.title) shows.push({ ...show, ratings: show.ratings ?? {}, id: row.id.slice(SHOW.length) } as Show)
+    }
   }
   return {
     places: data.places.map(toPlace),
     visits: data.visits.map((v) => ({ ...v, withWho: v.withWho || 'together' }) as Visit),
+    shows,
     config,
   }
 }
@@ -92,6 +113,7 @@ async function refresh() {
   if (!pending) {
     state = toSnapshot(data)
     emit()
+    try { localStorage.setItem(CACHE, JSON.stringify(state)) } catch { /* full storage only costs the instant start */ }
   }
 }
 
@@ -122,13 +144,22 @@ export const sheetsBackend: Backend = {
   async signOut() {
     localStorage.removeItem(ME)
     localStorage.removeItem(KEY)
+    localStorage.removeItem(CACHE)
     authListener?.(null)
   },
 
   watch(cb, onError) {
     dataListener = cb
     errorListener = onError
-    refresh().catch(onError)
+    // show the last copy straight away, then swap in the fresh one when the sheet answers
+    const cached = parse<Snapshot | null>(localStorage.getItem(CACHE) ?? '', null)
+    if (cached?.places) {
+      state = { ...cached, shows: cached.shows ?? [] }
+      emit()
+      refresh().catch(() => errorListener?.(new Error("Couldn't refresh from the sheet, showing the last saved copy.")))
+    } else {
+      refresh().catch(onError)
+    }
     const quiet = () => refresh().catch(() => {}) // a missed background refresh isn't worth an error screen
     const timer = setInterval(() => { if (!document.hidden) quiet() }, 30000)
     const onVisible = () => { if (!document.hidden) quiet() }
@@ -217,5 +248,20 @@ export const sheetsBackend: Backend = {
     emit()
     // wait for this one, so "Added 61 places" really means they're in the sheet
     await send([{ type: 'append', sheet: 'places', rows: places }, { type: 'append', sheet: 'visits', rows: visits }])
+  },
+
+  async saveShow(id, data) {
+    const showId = id ?? newId()
+    const show = { ...data, id: showId }
+    state.shows = id ? state.shows.map((x) => (x.id === id ? show : x)) : [...state.shows, show]
+    emit()
+    send([{ type: 'put', sheet: 'config', id: SHOW + showId, row: { id: SHOW + showId, value: JSON.stringify(data) } }])
+    return showId
+  },
+
+  async deleteShow(id) {
+    state.shows = state.shows.filter((x) => x.id !== id)
+    emit()
+    send([{ type: 'delete', sheet: 'config', id: SHOW + id }])
   },
 }

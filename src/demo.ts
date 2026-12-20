@@ -1,5 +1,5 @@
 import { blankPlace, isoDate } from './lib'
-import type { Backend, Config, Place, Snapshot, Visit } from './types'
+import type { Backend, Config, Place, Show, Snapshot, Visit } from './types'
 
 // In-memory copy of the app for trying the UI without signing in: open the site with ?demo
 // Nothing here is saved anywhere.
@@ -7,11 +7,12 @@ import type { Backend, Config, Place, Snapshot, Visit } from './types'
 const me = { uid: 'Demo', name: 'Demo' }
 let places: Place[] = []
 let visits: Visit[] = []
+let shows: Show[] = []
 let config: Partial<Config> = {}
 let listener: ((snap: Snapshot) => void) | null = null
 let seq = 0
 const nextId = () => `d${++seq}`
-const emit = () => listener?.({ places: [...places], visits: [...visits], config: { ...config } })
+const emit = () => listener?.({ places: [...places], visits: [...visits], shows: [...shows], config: { ...config } })
 
 function daysAgo(n: number) {
   const d = new Date()
@@ -38,6 +39,18 @@ function seed() {
   add('Malek l Tawouk', 'Food', { priceLevel: 2 }, [86, 120, 150])
   add('Escape room', 'Activity', { priceLevel: 3 }, [126])
   places.push({ ...blankPlace('Rimo'), id: nextId(), name: 'Rooftop cafe', category: 'Coffee', status: 'wishlist', wishSource: 'Seen on Instagram' })
+  const show = (title: string, kind: Show['kind'], status: Show['status'], extra: Partial<Show> = {}) =>
+    shows.push({
+      id: nextId(), title, kind, status, year: '', genre: '', where: '', note: '', watchedOn: '', ratings: {},
+      addedBy: 'Demo', createdAt: now - shows.length * 1000, ...extra,
+    })
+  show('Dune: Part Two', 'movie', 'watched', {
+    year: '2024', genre: 'Sci-fi', where: 'Cinema', watchedOn: daysAgo(40),
+    ratings: { Demo: { score: 5, comment: 'Huge on the big screen.', updatedAt: now }, Rimo: { score: 4, comment: '', updatedAt: now } },
+  })
+  show('The Bear', 'series', 'watched', { genre: 'Drama', where: 'Disney+', note: 'Up to season 3', ratings: { Rimo: { score: 4.5, comment: 'Yes chef', updatedAt: now } } })
+  show('Past Lives', 'movie', 'towatch', { year: '2023', genre: 'Romance', where: 'Netflix', addedBy: 'Rimo', note: 'Rimo wants this one' })
+  show('Severance', 'series', 'towatch', { genre: 'Thriller', where: 'Apple TV+' })
   places.push({ ...blankPlace('Demo'), id: nextId(), name: 'Bowling night', category: 'Activity', status: 'wishlist', wishSource: 'Drove past it' })
 }
 
@@ -100,6 +113,18 @@ export const demoBackend: Backend = {
       places.push({ ...entry.place, id })
       entry.visits.forEach((v) => visits.push({ ...v, placeId: id, id: nextId() }))
     }
+    emit()
+  },
+
+  async saveShow(id, data) {
+    const showId = id ?? nextId()
+    shows = [...shows.filter((x) => x.id !== showId), { ...data, id: showId }]
+    emit()
+    return showId
+  },
+
+  async deleteShow(id) {
+    shows = shows.filter((x) => x.id !== id)
     emit()
   },
 }

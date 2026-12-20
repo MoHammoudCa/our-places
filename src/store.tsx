@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { demoBackend } from './demo'
 import { buildStats, DEFAULT_CATEGORIES, PALETTE, type PlaceStats } from './lib'
 import { sheetsBackend } from './sheets'
-import type { AppUser, Backend, Config, ImportEntry, Place, Snapshot, Visit } from './types'
+import type { AppUser, Backend, Config, ImportEntry, Place, Show, Snapshot, Visit } from './types'
 
 export const isDemo = new URLSearchParams(location.search).has('demo')
 export const backend: Backend = isDemo ? demoBackend : sheetsBackend
@@ -11,6 +11,7 @@ interface Store {
   user: AppUser
   places: Place[]
   visits: Visit[]
+  shows: Show[]
   config: Config
   stats: Map<string, PlaceStats>
   nameOf(uid: string): string
@@ -48,7 +49,7 @@ export function StoreProvider({ user, children }: { user: AppUser; children: Rea
     [snap, config.togetherOnly],
   )
 
-  if (error) {
+  if (error && !snap) {
     return (
       <div className="page center">
         <h1>Something went wrong</h1>
@@ -64,6 +65,7 @@ export function StoreProvider({ user, children }: { user: AppUser; children: Rea
     user,
     places: snap.places,
     visits: snap.visits,
+    shows: snap.shows ?? [],
     config,
     stats,
     nameOf: (uid) => (uid === user.uid ? 'You' : uid),
@@ -97,5 +99,14 @@ export function StoreProvider({ user, children }: { user: AppUser; children: Rea
     },
   }
 
-  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={store}>
+      {error && (
+        <button className="toast" onClick={() => setError('')}>
+          {error} <span className="link">OK</span>
+        </button>
+      )}
+      {children}
+    </Ctx.Provider>
+  )
 }

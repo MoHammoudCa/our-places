@@ -214,3 +214,22 @@ input[type='range'] { accent-color: var(--ink); height: 32px; }
   display: grid; place-items: center; font: 800 22px/1 var(--display);
 }
 @keyframes pop { from { transform: translateY(-6px) scale(0.96); opacity: 0; } }
+
+/* error note shown over the app when there's already data on screen */
+.toast {
+  position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 20;
+  width: calc(100% - 32px); max-width: 448px; padding: 12px 14px;
+  border: var(--line); border-radius: 16px; background: #ff9ebb; box-shadow: var(--shadow);
+  font-weight: 800; text-align: left;
+}
+
+/* movies and series */
+.show-card { display: flex; align-items: center; gap: 12px; }
+.poster {
+  flex: none; width: 54px; height: 72px; border: var(--line); border-radius: 12px;
+  display: grid; place-items: center; font: 800 26px/1 var(--display);
+}
+.kind { padding: 1px 8px; border: 2px solid var(--ink); border-radius: 10px; font-size: 12px; font-weight: 800; background: var(--paper); }
+.stars { letter-spacing: 1px; }
+.nav.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.nav.five .nav-pill { width: 46px; }

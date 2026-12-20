@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { categoryOf, cleanUrl, fmtDate, fmtScore, telHref, today, WITH_WHO } from '../lib'
 import { backend, useStore } from '../store'
 import type { Place, WithWho } from '../types'
+import { blankShow, findShow } from '../watchlib'
 import { BackButton, Badge, Icon } from '../ui'
 
 function MyRating({ place }: { place: Place }) {
@@ -52,7 +53,7 @@ function MyRating({ place }: { place: Place }) {
 }
 
 function VisitForm({ place, onDone }: { place: Place; onDone(): void }) {
-  const { user } = useStore()
+  const { user, shows } = useStore()
   const [date, setDate] = useState(today())
   const [withWho, setWithWho] = useState<WithWho>('together')
   const [note, setNote] = useState('')
@@ -60,6 +61,16 @@ function VisitForm({ place, onDone }: { place: Place; onDone(): void }) {
   async function save(e: FormEvent) {
     e.preventDefault()
     await backend.addVisit({ placeId: place.id, date, withWho, note: note.trim(), createdBy: user.uid })
+    // a film named on a cinema trip goes on the watched list too, ready to rate
+    const film = note.trim()
+    if (place.category === 'Cinema' && film) {
+      const known = findShow(shows, film)
+      if (!known) await backend.saveShow(null, { ...blankShow(user.uid), title: film, where: place.name, watchedOn: date })
+      else if (known.status === 'towatch') {
+        const { id, ...data } = known
+        await backend.saveShow(id, { ...data, status: 'watched', watchedOn: date })
+      }
+    }
     if (place.status === 'wishlist') await backend.patchPlace(place.id, { status: 'visited' })
     onDone()
   }
@@ -144,6 +155,10 @@ export default function PlacePage() {
             <div className="card col"><span className="display stat">{s?.last ? fmtDate(s.last) : 'None'}</span><span className="small">last visit</span></div>
             <div className="card col"><span className="display stat">{visits.length ? fmtDate(visits[visits.length - 1].date) : 'None'}</span><span className="small">first visit</span></div>
           </div>
+        )}
+
+        {place.category === 'Cinema' && (
+          <Link className="btn big" style={{ background: '#fff' }} to="/watch"><Icon name="film" size={24} />Our movies &amp; series</Link>
         )}
 
         {logging ? (

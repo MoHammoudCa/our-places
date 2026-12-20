@@ -45,6 +45,9 @@ export default function Home() {
       ) : (
         <>
           <Chips options={['All', ...used]} value={category} onChange={setCategory} />
+          {category === 'Cinema' && (
+            <Link className="btn" to="/watch"><Icon name="film" size={20} />Movies &amp; series we watched</Link>
+          )}
           <div className="row">
             <input
               className="input grow" type="search" aria-label="Search places"

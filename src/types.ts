@@ -59,9 +59,30 @@ export interface ImportEntry {
   visits: Omit<VisitData, 'placeId'>[]
 }
 
+export type ShowKind = 'movie' | 'series'
+
+// a movie or series, watched or on the to-watch list
+export interface Show {
+  id: string
+  title: string
+  kind: ShowKind
+  status: 'watched' | 'towatch'
+  year: string
+  genre: string
+  where: string // cinema, Netflix, at home...
+  note: string
+  watchedOn: string // YYYY-MM-DD, empty when we don't know
+  ratings: Record<string, Rating>
+  addedBy: string
+  createdAt: number
+}
+
+export type ShowData = Omit<Show, 'id'>
+
 export interface Snapshot {
   places: Place[]
   visits: Visit[]
+  shows: Show[]
   config: Partial<Config>
 }
 
@@ -79,4 +100,6 @@ export interface Backend {
   deleteVisit(id: string): Promise<void>
   saveConfig(patch: Partial<Config>): Promise<void>
   importAll(entries: ImportEntry[]): Promise<void>
+  saveShow(id: string | null, data: ShowData): Promise<string>
+  deleteShow(id: string): Promise<void>
 }

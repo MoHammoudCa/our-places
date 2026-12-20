@@ -24,6 +24,7 @@ const PATHS: Record<string, ReactNode> = {
   phone: <path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z" />,
   menu: <><path d="M6 3h12v18H6z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  film: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></>,
 }
 
 export function Icon({ name, size = 22, label }: { name: string; size?: number; label?: string }) {
@@ -62,13 +63,14 @@ export function Nav() {
   const items = [
     { to: '/', label: 'Places', icon: 'pin' },
     { to: '/wish', label: 'Want to go', icon: 'heart' },
+    { to: '/watch', label: 'Movies', icon: 'film' },
     { to: '/add', label: 'Add', icon: 'plus' },
     { to: '/stats', label: 'Stats', icon: 'chart' },
   ]
   return (
-    <nav className="nav">
+    <nav className="nav five">
       {items.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.to === '/'}>
+        <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/add'}>
           <span className="nav-pill"><Icon name={item.icon} /></span>
           {item.label}
         </NavLink>
