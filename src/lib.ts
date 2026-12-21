@@ -135,3 +135,29 @@ export function tilt(id: string) {
   const deg = (h % 13) - 6
   return deg === 0 ? 4 : deg
 }
+
+// the message for sharing a place on WhatsApp: our ratings, comments and how to find it
+export function shareText(place: Place, visitCount: number) {
+  const lines = [`📍 *${place.name}*`]
+  const sub = [place.category, place.priceLevel > 0 && '$'.repeat(place.priceLevel), place.area].filter(Boolean).join(' · ')
+  if (sub) lines.push(sub)
+  const ratings = Object.entries(place.ratings)
+  if (ratings.length) {
+    lines.push('')
+    for (const [who, r] of ratings) {
+      lines.push(`⭐ ${who}: ${fmtScore(r.score)}/5${r.comment ? ` - "${r.comment}"` : ''}`)
+    }
+  }
+  if (place.orderNote) lines.push('', `🍽️ What to order: ${place.orderNote}`)
+  if (visitCount > 1) lines.push(`We've been ${visitCount} times`)
+  const links: string[] = []
+  if (place.phone) links.push(`📞 ${place.phone}`)
+  const maps = cleanUrl(place.mapsUrl)
+  if (maps) links.push(`🗺️ ${maps}`)
+  const menu = cleanUrl(place.menuUrl)
+  if (menu) links.push(`📋 Menu: ${menu}`)
+  if (links.length) lines.push('', ...links)
+  return lines.join('\n')
+}
+
+export const whatsappHref = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`

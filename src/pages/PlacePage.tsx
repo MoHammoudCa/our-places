@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { categoryOf, cleanUrl, fmtDate, fmtScore, telHref, today, WITH_WHO } from '../lib'
+import { categoryOf, cleanUrl, fmtDate, fmtScore, shareText, telHref, today, whatsappHref, WITH_WHO } from '../lib'
 import { backend, useStore } from '../store'
 import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
@@ -156,6 +156,9 @@ export default function PlacePage() {
           )}
         </div>
         {place.phone && <p className="small">Phone: {place.phone}</p>}
+        <a className="btn" style={{ background: '#7CE0C3' }} href={whatsappHref(shareText(place, visits.length))} target="_blank" rel="noreferrer">
+          <Icon name="share" size={20} />Share on WhatsApp
+        </a>
 
         {place.status === 'wishlist' ? (
           <div className="card dashed col">
