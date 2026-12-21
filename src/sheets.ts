@@ -216,6 +216,12 @@ export const sheetsBackend: Backend = {
     send([{ type: 'put', sheet: 'visits', id, row: { ...visit, id } }])
   },
 
+  async updateVisit(id, patch) {
+    state.visits = state.visits.map((v) => (v.id === id ? { ...v, ...patch } : v))
+    emit()
+    send([{ type: 'patch', sheet: 'visits', id, row: patch }])
+  },
+
   async deleteVisit(id) {
     state.visits = state.visits.filter((v) => v.id !== id)
     emit()

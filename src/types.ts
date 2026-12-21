@@ -97,6 +97,7 @@ export interface Backend {
   deletePlace(id: string, visitIds: string[]): Promise<void>
   setRating(placeId: string, uid: string, rating: Rating): Promise<void>
   addVisit(visit: VisitData): Promise<void>
+  updateVisit(id: string, patch: Partial<VisitData>): Promise<void>
   deleteVisit(id: string): Promise<void>
   saveConfig(patch: Partial<Config>): Promise<void>
   importAll(entries: ImportEntry[]): Promise<void>

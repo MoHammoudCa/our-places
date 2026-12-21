@@ -97,6 +97,11 @@ export const demoBackend: Backend = {
     emit()
   },
 
+  async updateVisit(id, patch) {
+    visits = visits.map((v) => (v.id === id ? { ...v, ...patch } : v))
+    emit()
+  },
+
   async deleteVisit(id) {
     visits = visits.filter((v) => v.id !== id)
     emit()

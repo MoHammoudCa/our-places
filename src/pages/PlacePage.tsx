@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { categoryOf, cleanUrl, fmtDate, fmtScore, telHref, today, WITH_WHO } from '../lib'
 import { backend, useStore } from '../store'
-import type { Place, WithWho } from '../types'
+import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
 import { BackButton, Badge, Icon } from '../ui'
 
@@ -52,14 +52,20 @@ function MyRating({ place }: { place: Place }) {
   )
 }
 
-function VisitForm({ place, onDone }: { place: Place; onDone(): void }) {
+function VisitForm({ place, visit, onDone }: { place: Place; visit?: Visit; onDone(): void }) {
   const { user, shows } = useStore()
-  const [date, setDate] = useState(today())
-  const [withWho, setWithWho] = useState<WithWho>('together')
-  const [note, setNote] = useState('')
+  const [date, setDate] = useState(visit?.date ?? today())
+  const [withWho, setWithWho] = useState<WithWho>(visit?.withWho ?? 'together')
+  const [note, setNote] = useState(visit?.note ?? '')
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   async function save(e: FormEvent) {
     e.preventDefault()
+    if (visit) {
+      await backend.updateVisit(visit.id, { date, withWho, note: note.trim() })
+      onDone()
+      return
+    }
     await backend.addVisit({ placeId: place.id, date, withWho, note: note.trim(), createdBy: user.uid })
     // a film named on a cinema trip goes on the watched list too, ready to rate
     const film = note.trim()
@@ -77,7 +83,7 @@ function VisitForm({ place, onDone }: { place: Place; onDone(): void }) {
 
   return (
     <form className="card col gap" style={{ background: '#FFE14D' }} onSubmit={save}>
-      <h2>Log a visit</h2>
+      <h2>{visit ? 'Edit visit' : 'Log a visit'}</h2>
       <div className="row">
         <label className="field grow">Date
           <input className="input" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
@@ -92,9 +98,15 @@ function VisitForm({ place, onDone }: { place: Place; onDone(): void }) {
         <input className="input" value={note} placeholder={place.category === 'Cinema' ? 'Which film?' : 'Anything to remember?'} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <button className="btn grow" type="submit" style={{ background: '#fff' }}>Save visit</button>
+        <button className="btn grow" type="submit" style={{ background: '#fff' }}>{visit ? 'Save changes' : 'Save visit'}</button>
         <button className="btn grow" type="button" onClick={onDone}>Cancel</button>
       </div>
+      {visit && (
+        <button className="btn" type="button" style={{ background: confirmDelete ? '#FF9EBB' : '#fff' }}
+          onClick={async () => { if (!confirmDelete) return setConfirmDelete(true); await backend.deleteVisit(visit.id); onDone() }}>
+          {confirmDelete ? 'Tap again to delete this visit' : 'Delete this visit'}
+        </button>
+      )}
     </form>
   )
 }
@@ -104,6 +116,7 @@ export default function PlacePage() {
   const { places, stats, config, user, nameOf } = useStore()
   const [logging, setLogging] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const place = places.find((p) => p.id === id)
   if (!place) return <div className="page"><h1>Place not found</h1><Link className="btn" to="/">Back to places</Link></div>
@@ -197,15 +210,16 @@ export default function PlacePage() {
                 <button className="link small strong plain" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `See all ${visits.length}`}</button>
               )}
             </div>
-            {shown.map((v) => (
-              <div key={v.id} className="visit">
+            {shown.map((v) => editing === v.id ? (
+              <VisitForm key={v.id} place={place} visit={v} onDone={() => setEditing(null)} />
+            ) : (
+              <button key={v.id} type="button" className="visit plain" style={{ width: '100%', textAlign: 'left' }}
+                aria-label={`Edit the visit on ${fmtDate(v.date)}`} onClick={() => setEditing(v.id)}>
                 <span className="strong">{fmtDate(v.date)}</span>
                 <span className="small grow">{v.note}</span>
-                <span className="tag" style={{ background: v.withWho === 'together' ? '#7CE0C3' : '#fff' }}>{WITH_WHO[v.withWho]}</span>
-                <button className="plain" aria-label={`Delete the visit on ${fmtDate(v.date)}`} onClick={() => backend.deleteVisit(v.id)}>
-                  <Icon name="x" size={18} />
-                </button>
-              </div>
+                <span className="tag" style={{ background: v.withWho === 'together' ? '#7CE0C3' : '#fff' }}>{WITH_WHO[v.withWho] ?? v.withWho}</span>
+                <Icon name="pencil" size={16} />
+              </button>
             ))}
           </div>
         )}
