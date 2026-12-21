@@ -4,7 +4,7 @@ import { categoryOf, cleanUrl, fmtDate, fmtScore, shareText, telHref, today, wha
 import { backend, useStore } from '../store'
 import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
-import { BackButton, Badge, Icon } from '../ui'
+import { BackButton, Badge, Icon, StarInput, Stars } from '../ui'
 
 function MyRating({ place }: { place: Place }) {
   const { user } = useStore()
@@ -22,9 +22,9 @@ function MyRating({ place }: { place: Place }) {
   if (editing) {
     return (
       <form className="card col gap rating-edit" onSubmit={save}>
-        <label className="field">Your rating: {fmtScore(score)} out of 5
-          <input type="range" min="1" max="5" step="0.5" value={score} onChange={(e) => setScore(Number(e.target.value))} />
-        </label>
+        <div className="field">Your rating: {fmtScore(score)} out of 5
+          <StarInput value={score} onChange={setScore} />
+        </div>
         <label className="field">Comment
           <textarea className="input" rows={2} value={comment} placeholder="What did you think?" onChange={(e) => setComment(e.target.value)} />
         </label>
@@ -41,7 +41,7 @@ function MyRating({ place }: { place: Place }) {
       <span className="small strong">You</span>
       {mine ? (
         <>
-          <span><span className="display score">{fmtScore(mine.score)}</span> <span className="small">out of 5</span></span>
+          <span className="row"><Stars value={mine.score} /><span className="strong">{fmtScore(mine.score)}</span></span>
           {mine.comment && <span className="small">{mine.comment}</span>}
           <span className="small link">Change</span>
         </>
@@ -188,7 +188,7 @@ export default function PlacePage() {
           {others.map(([uid, r]) => (
             <div key={uid} className="card col">
               <span className="small strong">{nameOf(uid)}</span>
-              <span><span className="display score">{fmtScore(r.score)}</span> <span className="small">out of 5</span></span>
+              <span className="row"><Stars value={r.score} /><span className="strong">{fmtScore(r.score)}</span></span>
               {r.comment && <span className="small">{r.comment}</span>}
             </div>
           ))}

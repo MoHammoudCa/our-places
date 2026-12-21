@@ -96,7 +96,7 @@ export function ratingLine(place: Place, nameOf: (uid: string) => string, myUid:
   if (!entries.length) return 'Not rated yet'
   // show mine first
   entries.sort(([a], [b]) => Number(b === myUid) - Number(a === myUid))
-  return entries.map(([uid, r]) => `${nameOf(uid)} ${fmtScore(r.score)}`).join(', ')
+  return entries.map(([uid, r]) => `${nameOf(uid)} ★${fmtScore(r.score)}`).join('  ')
 }
 
 export function PlaceTile({ place }: { place: Place }) {
@@ -133,4 +133,41 @@ export function Chips({ options, value, onChange }: { options: string[]; value: 
 export const averageText = (place: Place) => {
   const avg = avgRating(place)
   return avg == null ? '' : `Rated ${fmtScore(Math.round(avg * 10) / 10)} on average`
+}
+
+const STAR = 'M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1l-5.9 3.2 1.3-6.5-4.9-4.5 6.6-.8z'
+
+function Star({ fill, size }: { fill: number; size: number }) {
+  return (
+    <span className="star" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#fff" stroke="#000" strokeWidth="2" strokeLinejoin="round" /></svg>
+      <span className="star-fill" style={{ width: `${fill * 100}%` }}>
+        <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#FFC21A" stroke="#000" strokeWidth="2" strokeLinejoin="round" /></svg>
+      </span>
+    </span>
+  )
+}
+
+// five stars, half stars included
+export function Stars({ value, size = 22 }: { value: number; size?: number }) {
+  return (
+    <span className="stars" role="img" aria-label={`${fmtScore(value)} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={size} fill={Math.max(0, Math.min(1, value - n + 1))} />)}
+    </span>
+  )
+}
+
+// tap a star to rate; tap the left half of a star for a half star
+export function StarInput({ value, onChange }: { value: number; onChange(v: number): void }) {
+  return (
+    <span className="stars input-stars" role="radiogroup" aria-label="Your rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="star-hit">
+          <Star size={40} fill={Math.max(0, Math.min(1, value - n + 1))} />
+          <button type="button" className="half left" role="radio" aria-checked={value === n - 0.5} aria-label={`${n - 0.5} stars`} onClick={() => onChange(Math.max(0.5, n - 0.5))} />
+          <button type="button" className="half right" role="radio" aria-checked={value === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => onChange(n)} />
+        </span>
+      ))}
+    </span>
+  )
 }

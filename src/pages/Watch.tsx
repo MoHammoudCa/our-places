@@ -23,7 +23,7 @@ export function ShowCard({ show }: { show: Show }) {
         {sub && <span className="small">{sub}</span>}
         {show.status === 'watched' ? (
           <span className="small strong">
-            {entries.length ? entries.map(([uid, r]) => `${uid === user.uid ? 'You' : nameOf(uid)} ${fmtScore(r.score)}`).join(', ') : 'Not rated yet'}
+            {entries.length ? entries.map(([uid, r]) => `${uid === user.uid ? 'You' : nameOf(uid)} ★${fmtScore(r.score)}`).join('  ') : 'Not rated yet'}
           </span>
         ) : (
           <span className="small strong">Added by {show.addedBy === user.uid ? 'you' : nameOf(show.addedBy)}</span>

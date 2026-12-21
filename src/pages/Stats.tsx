@@ -91,7 +91,7 @@ export default function Stats() {
           <h2>Top rated</h2>
           {topRated.map((p) => (
             <Link key={p.id} to={`/place/${p.id}`} className="row between">
-              <span className="strong">{p.name}</span><span className="small">{fmtScore(Math.round(avgRating(p)! * 10) / 10)} out of 5</span>
+              <span className="strong">{p.name}</span><span className="small">★ {fmtScore(Math.round(avgRating(p)! * 10) / 10)}</span>
             </Link>
           ))}
         </div>

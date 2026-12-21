@@ -242,3 +242,14 @@ img.poster { object-fit: cover; background: var(--paper); }
 .choice { padding: 6px; border: var(--line); border-radius: 14px; background: var(--paper); display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .choice img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 9px; border: 2px solid var(--ink); }
 .choice.on { background: var(--yellow); box-shadow: var(--shadow); }
+
+/* star ratings */
+.stars { display: inline-flex; gap: 2px; align-items: center; }
+.star { position: relative; display: inline-block; flex: none; }
+.star svg { display: block; }
+.star-fill { position: absolute; left: 0; top: 0; height: 100%; overflow: hidden; }
+.input-stars { gap: 6px; }
+.star-hit { position: relative; display: inline-block; }
+.half { position: absolute; top: 0; bottom: 0; width: 50%; border: 0; padding: 0; background: none; }
+.half.left { left: 0; }
+.half.right { right: 0; }
