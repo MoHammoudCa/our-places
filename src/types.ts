@@ -75,6 +75,8 @@ export interface Show {
   ratings: Record<string, Rating>
   addedBy: string
   createdAt: number
+  poster?: string // image link, empty when none was found
+  posterChecked?: number // when we last looked one up
 }
 
 export type ShowData = Omit<Show, 'id'>

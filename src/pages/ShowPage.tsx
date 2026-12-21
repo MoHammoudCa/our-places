@@ -5,6 +5,7 @@ import { backend, useStore } from '../store'
 import type { Show } from '../types'
 import { BackButton } from '../ui'
 import { KIND_LABEL, posterColor } from '../watchlib'
+import { Poster, usePosterFill } from '../Poster'
 
 function MyShowRating({ show }: { show: Show }) {
   const { user } = useStore()
@@ -58,6 +59,8 @@ export default function ShowPage() {
   const navigate = useNavigate()
   const { shows, user, nameOf } = useStore()
   const show = shows.find((s) => s.id === id)
+  // a title opened straight from a link gets its poster looked up here too
+  usePosterFill(show ? [show] : [])
   if (!show) return <div className="page"><h1>Not found</h1><Link className="btn" to="/watch">Back to movies</Link></div>
 
   const others = Object.entries(show.ratings).filter(([uid]) => uid !== user.uid)
@@ -81,10 +84,13 @@ export default function ShowPage() {
           <BackButton />
           <Link className="chip" to={`/watch/${show.id}/edit`}>Edit</Link>
         </div>
-        <div className="col">
+        <div className="row" style={{ alignItems: 'flex-end', gap: 14 }}>
+          {show.poster && <Poster show={show} className="poster big" />}
+          <div className="col">
           <span><span className="kind">{KIND_LABEL[show.kind]}</span></span>
           <h1>{show.title}</h1>
           {facts.length > 0 && <span className="strong">{facts.join(' · ')}</span>}
+          </div>
         </div>
       </div>
 

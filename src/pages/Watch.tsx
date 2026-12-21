@@ -5,6 +5,7 @@ import { backend, useStore } from '../store'
 import type { Show } from '../types'
 import { BackButton, Chips, Icon } from '../ui'
 import { avgShow, blankShow, filmsFromVisits, KIND_LABEL, pickShow, posterColor } from '../watchlib'
+import { Poster, usePosterFill } from '../Poster'
 
 const KINDS = ['All', 'Movies', 'Series']
 type Sort = 'recent' | 'rating' | 'name'
@@ -15,7 +16,7 @@ export function ShowCard({ show }: { show: Show }) {
   const sub = [show.year, show.genre, show.where].filter(Boolean).join(' · ')
   return (
     <Link to={`/watch/${show.id}`} className="card shadow show-card">
-      <span className="poster" style={{ background: posterColor(show) }}>{show.title.trim().charAt(0).toUpperCase()}</span>
+      <Poster show={show} />
       <span className="col grow">
         <span className="row"><span className="kind">{KIND_LABEL[show.kind]}</span>{show.watchedOn && <span className="small">{fmtDate(show.watchedOn)}</span>}</span>
         <span className="display tile-name">{show.title}</span>
@@ -50,6 +51,7 @@ function Picker({ pool, onClose }: { pool: Show[]; onClose(): void }) {
   return (
     <div className="col gap">
       <div className="pick-card" style={{ background: posterColor(show) }}>
+        {show.poster && <Poster show={show} className="pick-poster" />}
         <span className="kind">{KIND_LABEL[show.kind]}</span>
         <span className="display pick-name">{show.title}</span>
         <div className="row wrap centered">
@@ -77,6 +79,7 @@ export default function Watch() {
   const [sort, setSort] = useState<Sort>('recent')
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
+  usePosterFill(shows)
 
   const cinemaIds = useMemo(() => new Set(places.filter((p) => p.category === 'Cinema').map((p) => p.id)), [places])
   const fromTrips = useMemo(() => filmsFromVisits(visits, cinemaIds, shows), [visits, cinemaIds, shows])

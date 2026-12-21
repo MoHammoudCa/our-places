@@ -35,8 +35,12 @@ export default function AddShow() {
     e.preventDefault()
     if (!title || saving) return
     setSaving(true)
+    // a new title, or one that changed, gets its poster looked up again (unless a link was pasted)
+    const same = existing && existing.title === title && existing.kind === form.kind && existing.year === form.year.trim()
+    const pasted = form.poster && form.poster !== existing?.poster
+    const poster = same || pasted ? { poster: form.poster ?? '', posterChecked: form.posterChecked ?? Date.now() } : { poster: '', posterChecked: undefined }
     const savedId = await backend.saveShow(id ?? null, {
-      ...form, title, year: form.year.trim(), genre: form.genre.trim(), where: form.where.trim(), note: form.note.trim(),
+      ...form, ...poster, title, year: form.year.trim(), genre: form.genre.trim(), where: form.where.trim(), note: form.note.trim(),
       watchedOn: form.status === 'watched' ? form.watchedOn : '',
     })
     navigate(`/watch/${savedId}`, { replace: true })
@@ -96,6 +100,12 @@ export default function AddShow() {
         </div>
         <input className="input" value={form.where} placeholder="Or type it" onChange={(e) => set('where', e.target.value)} />
       </div>
+
+      {existing && (
+        <label className="field">Poster
+          <input className="input" inputMode="url" value={form.poster ?? ''} placeholder="Found by itself, or paste an image link" onChange={(e) => set('poster', e.target.value.trim())} />
+        </label>
+      )}
 
       <label className="field">Notes
         <textarea className="input" rows={2} value={form.note}

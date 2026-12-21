@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react'
+import { findPoster } from './posters'
+import { backend } from './store'
+import type { Show } from './types'
+import { posterColor } from './watchlib'
+
+// the poster, or the first letter on a colour while there's none (or the image won't load)
+export function Poster({ show, className = 'poster' }: { show: Show; className?: string }) {
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [show.poster])
+  if (show.poster && !broken) {
+    return <img className={className + ' img'} src={show.poster} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  }
+  return <span className={className} style={{ background: posterColor(show) }} aria-hidden="true">{show.title.trim().charAt(0).toUpperCase()}</span>
+}
+
+// looks up posters for titles that haven't been looked up yet, one at a time
+const busy = new Set<string>()
+let running = false
+export function usePosterFill(shows: Show[]) {
+  useEffect(() => {
+    const todo = shows.filter((s) => s.posterChecked == null && !busy.has(s.id))
+    if (!todo.length || running) return
+    running = true
+    ;(async () => {
+      for (const show of todo) {
+        busy.add(show.id)
+        const found = await findPoster(show)
+        const { id, ...data } = show
+        await backend.saveShow(id, {
+          ...data,
+          poster: found?.poster ?? '',
+          posterChecked: Date.now(),
+          year: data.year || found?.year || '',
+          genre: data.genre || found?.genre || '',
+        })
+      }
+      running = false
+    })()
+  }, [shows])
+}
