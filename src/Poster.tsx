@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { findPoster } from './posters'
+import { findPoster, POSTER_SOURCE } from './posters'
 import { backend } from './store'
 import type { Show } from './types'
 import { posterColor } from './watchlib'
@@ -19,7 +19,8 @@ const busy = new Set<string>()
 let running = false
 export function usePosterFill(shows: Show[]) {
   useEffect(() => {
-    const todo = shows.filter((s) => s.posterChecked == null && !busy.has(s.id))
+    // titles never looked up, and ones looked up before posters came from IMDb
+    const todo = shows.filter((s) => (s.posterChecked == null || (s.posterFrom !== POSTER_SOURCE && s.posterFrom !== 'manual')) && !busy.has(s.id))
     if (!todo.length || running) return
     running = true
     ;(async () => {
@@ -27,10 +28,17 @@ export function usePosterFill(shows: Show[]) {
         busy.add(show.id)
         const found = await findPoster(show)
         const { id, ...data } = show
+        if (found === 'offline') {
+          // can't check right now; at least take down a poster from the old lookup, it may be wrong
+          if (data.poster) await backend.saveShow(id, { ...data, poster: '' })
+          continue
+        }
         await backend.saveShow(id, {
           ...data,
           poster: found?.poster ?? '',
           posterChecked: Date.now(),
+          posterFrom: POSTER_SOURCE,
+          imdb: found?.imdb ?? data.imdb,
           year: data.year || found?.year || '',
           genre: data.genre || found?.genre || '',
         })

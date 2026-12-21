@@ -38,7 +38,9 @@ export default function AddShow() {
     // a new title, or one that changed, gets its poster looked up again (unless a link was pasted)
     const same = existing && existing.title === title && existing.kind === form.kind && existing.year === form.year.trim()
     const pasted = form.poster && form.poster !== existing?.poster
-    const poster = same || pasted ? { poster: form.poster ?? '', posterChecked: form.posterChecked ?? Date.now() } : { poster: '', posterChecked: undefined }
+    const poster = pasted
+      ? { poster: form.poster ?? '', posterChecked: Date.now(), posterFrom: 'manual' }
+      : same ? {} : { poster: '', posterChecked: undefined, posterFrom: undefined }
     const savedId = await backend.saveShow(id ?? null, {
       ...form, ...poster, title, year: form.year.trim(), genre: form.genre.trim(), where: form.where.trim(), note: form.note.trim(),
       watchedOn: form.status === 'watched' ? form.watchedOn : '',

@@ -77,6 +77,8 @@ export interface Show {
   createdAt: number
   poster?: string // image link, empty when none was found
   posterChecked?: number // when we last looked one up
+  posterFrom?: string // 'imdb', or 'manual' for a pasted link
+  imdb?: string // IMDb id, tt...
 }
 
 export type ShowData = Omit<Show, 'id'>

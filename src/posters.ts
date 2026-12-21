@@ -1,13 +1,16 @@
 import type { Show } from './types'
 
-// Posters come from free databases that need no account or key:
-// films from the iTunes store, series from TVmaze, and Wikipedia when neither has it.
+// Posters come from IMDb's search suggestions (the list IMDb's own search box shows), which need
+// no account or key. A series IMDb doesn't have falls back to TVmaze, but only on an exact name.
 // What's found is saved with the show, so each title is looked up once for both phones.
+
+export const POSTER_SOURCE = 'imdb'
 
 export interface Found {
   poster: string
   year?: string
   genre?: string
+  imdb?: string
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '')
@@ -18,52 +21,46 @@ async function getJson(url: string) {
   return res.json()
 }
 
-async function fromItunes(show: Show): Promise<Found | null> {
-  const entity = show.kind === 'series' ? 'tvSeason' : 'movie'
-  const data = await getJson(`https://itunes.apple.com/search?media=${show.kind === 'series' ? 'tvShow' : 'movie'}&entity=${entity}&limit=10&term=${encodeURIComponent(show.title)}`)
-  const list: Record<string, string>[] = data.results ?? []
-  const name = (r: Record<string, string>) => r.trackName || r.artistName || r.collectionName || ''
+interface ImdbHit { id: string; l?: string; y?: number; qid?: string; i?: { imageUrl?: string } }
+
+async function fromImdb(show: Show): Promise<Found | null> {
+  const q = show.title.trim().toLowerCase()
+  const data = await getJson(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(q)}.json?includeVideos=0`)
+  const wanted = show.kind === 'series' ? ['tvSeries', 'tvMiniSeries'] : ['movie', 'tvMovie']
+  const hits: ImdbHit[] = (data.d ?? []).filter((h: ImdbHit) => h.id?.startsWith('tt') && h.i?.imageUrl)
   const t = norm(show.title)
-  const yearOf = (r: Record<string, string>) => (r.releaseDate || '').slice(0, 4)
+  const kindOk = (h: ImdbHit) => wanted.includes(h.qid ?? '')
+  const yearOk = (h: ImdbHit) => !show.year || String(h.y) === show.year
   const best =
-    list.find((r) => norm(name(r)) === t && (!show.year || yearOf(r) === show.year)) ||
-    list.find((r) => norm(name(r)) === t) ||
-    list.find((r) => norm(name(r)).startsWith(t))
-  if (!best?.artworkUrl100) return null
-  // the link asks for a small square; the same link serves a large poster-shaped one
-  return { poster: best.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x900bb.'), year: yearOf(best), genre: best.primaryGenreName }
+    hits.find((h) => norm(h.l ?? '') === t && kindOk(h) && yearOk(h)) ||
+    hits.find((h) => norm(h.l ?? '') === t && kindOk(h)) ||
+    hits.find((h) => norm(h.l ?? '') === t) ||
+    // IMDb ranks by popularity, so the first film or series of the right kind is usually the one
+    hits.find((h) => kindOk(h) && yearOk(h))
+  if (!best?.i?.imageUrl) return null
+  // the full-size picture is huge; this asks IMDb's image server for one 500 pixels wide
+  return { poster: best.i.imageUrl.replace(/\._V1_.*\.jpg$/, '._V1_SX500.jpg'), year: best.y ? String(best.y) : undefined, imdb: best.id }
 }
 
 async function fromTvmaze(show: Show): Promise<Found | null> {
   const data = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(show.title)}`)
   const t = norm(show.title)
   const list: { show: { name: string; premiered?: string; genres?: string[]; image?: { medium?: string; original?: string } } }[] = data ?? []
-  const hit = list.find((r) => norm(r.show.name) === t && r.show.image) || list.find((r) => r.show.image)
+  const hit = list.find((r) => norm(r.show.name) === t && r.show.image)
   if (!hit?.show.image) return null
   return { poster: hit.show.image.original || hit.show.image.medium || '', year: hit.show.premiered?.slice(0, 4), genre: hit.show.genres?.[0] }
 }
 
-async function fromWikipedia(show: Show): Promise<Found | null> {
-  const guesses = show.kind === 'series'
-    ? [`${show.title} (TV series)`, show.title]
-    : [show.year ? `${show.title} (${show.year} film)` : '', `${show.title} (film)`, show.title].filter(Boolean)
-  for (const g of guesses) {
-    try {
-      const data = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(g.replace(/ /g, '_'))}`)
-      const img = data.originalimage?.source || data.thumbnail?.source
-      if (img && data.type !== 'disambiguation') return { poster: img }
-    } catch { /* try the next spelling */ }
-  }
-  return null
-}
-
-export async function findPoster(show: Show): Promise<Found | null> {
-  const order = show.kind === 'series' ? [fromTvmaze, fromItunes, fromWikipedia] : [fromItunes, fromWikipedia]
+// null: looked, nothing there. 'offline': no source answered, so try again another time
+export async function findPoster(show: Show): Promise<Found | null | 'offline'> {
+  const order = show.kind === 'series' ? [fromImdb, fromTvmaze] : [fromImdb]
+  let answered = false
   for (const look of order) {
     try {
       const found = await look(show)
+      answered = true
       if (found?.poster) return found
     } catch { /* that source is down or blocked; try the next */ }
   }
-  return null
+  return answered ? null : 'offline'
 }
