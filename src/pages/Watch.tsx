@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { fmtDate, fmtScore, plural } from '../lib'
 import { backend, useStore } from '../store'
 import type { Show } from '../types'
-import { BackButton, Chips, Icon } from '../ui'
+import { BackButton, Chips, Icon, RefreshButton } from '../ui'
 import { avgShow, blankShow, filmsFromVisits, KIND_LABEL, pickShow, posterColor } from '../watchlib'
 import { Poster, usePosterFill } from '../Poster'
 
@@ -116,6 +116,7 @@ export default function Watch() {
       <div className="row">
         <BackButton to="/" />
         <h1 className="grow">Movies &amp; series</h1>
+        <RefreshButton />
       </div>
 
       <div className="segmented">

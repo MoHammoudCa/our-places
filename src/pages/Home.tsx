@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { avgRating } from '../lib'
 import { useStore } from '../store'
-import { Chips, Icon, PlaceTile } from '../ui'
+import { Chips, Icon, PlaceTile, RefreshButton } from '../ui'
 
 type Sort = 'visits' | 'recent' | 'rating' | 'name'
 
@@ -28,7 +28,7 @@ export default function Home() {
     <div className="page">
       <div className="row between">
         <h1>Where to tonight?</h1>
-        <Link className="round" to="/settings" aria-label="Settings"><Icon name="gear" /></Link>
+        <div className="row"><RefreshButton /><Link className="round" to="/settings" aria-label="Settings"><Icon name="gear" /></Link></div>
       </div>
 
       <Link className="btn big yellow" to="/pick"><Icon name="dice" size={24} />Pick for us</Link>
