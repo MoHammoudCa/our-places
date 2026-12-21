@@ -238,3 +238,7 @@ input[type='range'] { accent-color: var(--ink); height: 32px; }
 img.poster { object-fit: cover; background: var(--paper); }
 .poster.big { width: 96px; height: 136px; border-radius: 16px; transform: rotate(-3deg); }
 .pick-poster { width: 140px; height: 200px; object-fit: cover; border: var(--line); border-radius: 18px; align-self: center; transform: rotate(-2deg); }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.choice { padding: 6px; border: var(--line); border-radius: 14px; background: var(--paper); display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.choice img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 9px; border: 2px solid var(--ink); }
+.choice.on { background: var(--yellow); box-shadow: var(--shadow); }

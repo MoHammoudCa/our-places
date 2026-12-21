@@ -39,7 +39,8 @@ export function usePosterFill(shows: Show[]) {
           posterChecked: Date.now(),
           posterFrom: POSTER_SOURCE,
           imdb: found?.imdb ?? data.imdb,
-          year: data.year || found?.year || '',
+          // older lookups sometimes filled in a wrong year, so IMDb's year wins when it found the title
+          year: found?.year || data.year || '',
           genre: data.genre || found?.genre || '',
         })
       }

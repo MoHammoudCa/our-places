@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fmtDate, fmtScore, today } from '../lib'
 import { backend, useStore } from '../store'
 import type { Show } from '../types'
-import { BackButton } from '../ui'
+import { BackButton, Icon } from '../ui'
 import { KIND_LABEL, posterColor } from '../watchlib'
 import { Poster, usePosterFill } from '../Poster'
+import { imdbCandidates, type Candidate } from '../posters'
 
 function MyShowRating({ show }: { show: Show }) {
   const { user } = useStore()
@@ -54,10 +55,58 @@ function MyShowRating({ show }: { show: Show }) {
   )
 }
 
+// when the poster found by itself is the wrong film, pick the right one from IMDb's list
+function PosterChooser({ show, onDone }: { show: Show; onDone(): void }) {
+  const [query, setQuery] = useState(show.title)
+  const [list, setList] = useState<Candidate[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  async function search(q: string) {
+    setList(null)
+    setFailed(false)
+    try { setList(await imdbCandidates(q)) } catch { setFailed(true) }
+  }
+  useEffect(() => { search(show.title) }, [show.title])
+
+  async function choose(c: Candidate | null) {
+    const { id, ...data } = show
+    await backend.saveShow(id, c
+      ? { ...data, poster: c.poster, imdb: c.imdb, year: c.year || data.year, kind: c.kind, posterFrom: 'manual', posterChecked: Date.now() }
+      : { ...data, poster: '', posterFrom: 'manual', posterChecked: Date.now() })
+    onDone()
+  }
+
+  return (
+    <div className="card col gap">
+      <div className="row between"><h2>Pick the right one</h2><button className="plain" aria-label="Close" onClick={onDone}><Icon name="x" /></button></div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); search(query) }}>
+        <input className="input grow" value={query} aria-label="Search IMDb" onChange={(e) => setQuery(e.target.value)} />
+        <button className="btn" type="submit">Search</button>
+      </form>
+      {failed && <p className="small strong">Couldn't reach IMDb. Check your connection and try again.</p>}
+      {!list && !failed && <p className="small">Looking on IMDb...</p>}
+      {list && !list.length && <p className="small">IMDb has nothing by that name. Try fewer words.</p>}
+      {list && list.length > 0 && (
+        <div className="choices">
+          {list.map((c) => (
+            <button key={c.imdb} className={'choice' + (c.poster === show.poster ? ' on' : '')} onClick={() => choose(c)}>
+              <img src={c.poster} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <span className="strong small">{c.title}</span>
+              <span className="small">{[c.year, c.type].filter(Boolean).join(' · ')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <button className="btn" onClick={() => choose(null)}>No poster</button>
+    </div>
+  )
+}
+
 export default function ShowPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { shows, user, nameOf } = useStore()
+  const [choosing, setChoosing] = useState(false)
   const show = shows.find((s) => s.id === id)
   // a title opened straight from a link gets its poster looked up here too
   usePosterFill(show ? [show] : [])
@@ -95,6 +144,13 @@ export default function ShowPage() {
       </div>
 
       <div className="page tight-top">
+        {choosing ? (
+          <PosterChooser show={show} onDone={() => setChoosing(false)} />
+        ) : (
+          <button className="link small strong plain" style={{ alignSelf: 'flex-start' }} onClick={() => setChoosing(true)}>
+            {show.poster ? 'Wrong poster? Pick the right one' : 'Find a poster'}
+          </button>
+        )}
         {show.status === 'towatch' ? (
           <>
             <div className="card dashed col">

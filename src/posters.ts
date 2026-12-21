@@ -4,7 +4,7 @@ import type { Show } from './types'
 // no account or key. A series IMDb doesn't have falls back to TVmaze, but only on an exact name.
 // What's found is saved with the show, so each title is looked up once for both phones.
 
-export const POSTER_SOURCE = 'imdb2' // bumped so titles the blocked lookup marked as 'no poster' get looked up again
+export const POSTER_SOURCE = 'imdb3' // bumped so every poster that wasn't picked by hand is looked up again with the better matching
 
 export interface Found {
   poster: string
@@ -53,25 +53,43 @@ function imdbSuggest(query: string): Promise<ImdbHit[]> {
   })
 }
 
-async function fromImdb(show: Show): Promise<Found | null> {
+export interface Candidate {
+  imdb: string
+  title: string
+  year: string
+  kind: 'movie' | 'series'
+  type: string // IMDb's label: feature, TV series...
+  poster: string
+}
+
+const MOVIE_TYPES = ['feature', 'TV movie']
+const SERIES_TYPES = ['TV series', 'TV mini-series']
+
+const smaller = (url: string) => url.replace(/\._V1_.*\.jpg$/, '._V1_SX500.jpg')
+
+// films and series IMDb suggests for a title, in IMDb's own order (most popular first)
+export async function imdbCandidates(title: string): Promise<Candidate[]> {
   // IMDb names its answer after the query, so keep the query to plain letters and digits
-  const q = show.title.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
-  if (!q) return null
-  const hits = (await imdbSuggest(q)).filter((h) => h.id?.startsWith('tt') && h.i?.[0])
-  const wanted = show.kind === 'series' ? ['TV series', 'TV mini-series'] : ['feature', 'TV movie']
+  const q = title.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60)
+  if (!q) return []
+  const hits = await imdbSuggest(q)
+  return hits
+    .filter((h) => h.id?.startsWith('tt') && h.i?.[0] && [...MOVIE_TYPES, ...SERIES_TYPES].includes(h.q ?? ''))
+    .map((h) => ({
+      imdb: h.id, title: h.l ?? '', year: h.y ? String(h.y) : '', type: h.q ?? '',
+      kind: SERIES_TYPES.includes(h.q ?? '') ? 'series' as const : 'movie' as const, poster: smaller(h.i![0]),
+    }))
+}
+
+async function fromImdb(show: Show): Promise<Found | null> {
+  const list = await imdbCandidates(show.title)
+  if (!list.length) return null
   const t = norm(show.title)
-  const kindOk = (h: ImdbHit) => wanted.includes(h.q ?? '')
-  const yearOk = (h: ImdbHit) => !show.year || String(h.y) === show.year
-  const best =
-    hits.find((h) => norm(h.l ?? '') === t && kindOk(h) && yearOk(h)) ||
-    hits.find((h) => norm(h.l ?? '') === t && kindOk(h)) ||
-    hits.find((h) => norm(h.l ?? '') === t) ||
-    // IMDb ranks by popularity, so the first film or series of the right kind is usually the one
-    hits.find((h) => kindOk(h) && yearOk(h))
-  const image = best?.i?.[0]
-  if (!best || !image) return null
-  // the full-size picture is huge; this asks IMDb's image server for one 500 pixels wide
-  return { poster: image.replace(/\._V1_.*\.jpg$/, '._V1_SX500.jpg'), year: best.y ? String(best.y) : undefined, imdb: best.id }
+  // the exact title counts most, then the right kind (movie or series), then the year; ties keep IMDb's order
+  const score = (c: Candidate, i: number) =>
+    (norm(c.title) === t ? 4 : 0) + (c.kind === show.kind ? 2 : 0) + (show.year && c.year === show.year ? 0.5 : 0) - i * 0.01
+  const best = list.map((c, i) => ({ c, s: score(c, i) })).sort((a, b) => b.s - a.s)[0].c
+  return { poster: best.poster, year: best.year || undefined, imdb: best.imdb }
 }
 
 async function fromTvmaze(show: Show): Promise<Found | null> {
