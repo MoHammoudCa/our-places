@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { backend } from '../store'
 import { Icon } from '../ui'
 
-const PEOPLE = [
+export const PEOPLE = [
   { name: 'Mhmd', color: '#FFE14D', tilt: -8 },
   { name: 'Rimo', color: '#FF9EBB', tilt: 7 },
 ]

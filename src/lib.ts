@@ -18,6 +18,7 @@ export const WITH_WHO: Record<WithWho, string> = {
   solo: 'Solo',
   work: 'Work',
   friends: 'Friends',
+  family: 'Family',
 }
 
 export function categoryOf(config: Config, name: string): Category {
@@ -90,7 +91,7 @@ export function buildStats(places: Place[], visits: Visit[], togetherOnly: boole
   for (const v of visits) map.get(v.placeId)?.visits.push(v)
   for (const s of map.values()) {
     s.visits.sort((a, b) => b.date.localeCompare(a.date))
-    const counted = togetherOnly ? s.visits.filter((v) => v.withWho === 'together' || v.withWho === 'friends') : s.visits
+    const counted = togetherOnly ? s.visits.filter((v) => v.withWho === 'together' || v.withWho === 'friends' || v.withWho === 'family') : s.visits
     s.count = counted.length
     s.last = counted[0]?.date ?? null
   }

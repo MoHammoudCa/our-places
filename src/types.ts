@@ -1,4 +1,4 @@
-export type WithWho = 'together' | 'solo' | 'work' | 'friends'
+export type WithWho = 'together' | 'solo' | 'work' | 'friends' | 'family'
 
 export interface Rating {
   score: number

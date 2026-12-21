@@ -3,6 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { blankPlace, plural } from '../lib'
 import { backend, useStore } from '../store'
 import { BackButton, Icon } from '../ui'
+import { PEOPLE } from './SignIn'
+
+// a want-to-go place only asks for a menu when it's somewhere to eat
+const HAS_MENU = ['Food', 'Dessert']
 
 export default function AddPlace() {
   const { id } = useParams()
@@ -82,9 +86,11 @@ export default function AddPlace() {
       <label className="field">Phone number
         <input className="input" type="tel" inputMode="tel" value={form.phone} placeholder="So you can call to book" onChange={(e) => set('phone', e.target.value)} />
       </label>
-      <label className="field">Menu link
-        <input className="input" inputMode="url" value={form.menuUrl} placeholder="Paste a link to the menu" onChange={(e) => set('menuUrl', e.target.value)} />
-      </label>
+      {(form.status === 'visited' || HAS_MENU.includes(form.category) || form.menuUrl) && (
+        <label className="field">Menu link
+          <input className="input" inputMode="url" value={form.menuUrl} placeholder="Paste a link to the menu" onChange={(e) => set('menuUrl', e.target.value)} />
+        </label>
+      )}
       <label className="field">Google Maps link
         <input className="input" inputMode="url" value={form.mapsUrl} placeholder="Paste the link" onChange={(e) => set('mapsUrl', e.target.value)} />
       </label>
@@ -112,6 +118,18 @@ export default function AddPlace() {
       <label className="field">Tags
         <input className="input" value={tags} placeholder="date night, outdoor seating" onChange={(e) => setTags(e.target.value)} />
       </label>
+
+      {existing && (
+        <div className="field">Added by
+          <div className="chips">
+            {PEOPLE.map((p) => (
+              <button key={p.name} type="button" aria-pressed={form.addedBy === p.name} className={'chip' + (form.addedBy === p.name ? ' on' : '')} onClick={() => set('addedBy', p.name)}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <button className="btn big yellow" type="submit" disabled={!name || saving}>{existing ? 'Save changes' : 'Save place'}</button>
 

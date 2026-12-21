@@ -23,7 +23,7 @@ export default function Stats() {
   const months = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - (6 - i), 1)
     const key = isoDate(d).slice(0, 7)
-    const counted = config.togetherOnly ? visits.filter((v) => v.withWho === 'together' || v.withWho === 'friends') : visits
+    const counted = config.togetherOnly ? visits.filter((v) => v.withWho === 'together' || v.withWho === 'friends' || v.withWho === 'family') : visits
     return { label: MONTHS[d.getMonth()], n: counted.filter((v) => v.date.startsWith(key)).length }
   })
   const maxMonth = Math.max(1, ...months.map((m) => m.n))
