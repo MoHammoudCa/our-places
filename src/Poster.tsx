@@ -24,6 +24,7 @@ export function usePosterFill(shows: Show[]) {
     if (!todo.length || running) return
     running = true
     ;(async () => {
+      try {
       for (const show of todo) {
         busy.add(show.id)
         const found = await findPoster(show)
@@ -44,7 +45,9 @@ export function usePosterFill(shows: Show[]) {
           genre: data.genre || found?.genre || '',
         })
       }
-      running = false
+      } catch { /* a failed save shouldn't stop lookups for good */ } finally {
+        running = false
+      }
     })()
   }, [shows])
 }
