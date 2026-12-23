@@ -181,3 +181,4 @@ export function igHandle(raw: string) {
 export const igUrl = (raw: string) => (igHandle(raw) ? `https://www.instagram.com/${igHandle(raw)}/` : '')
 
 export const mapsSearchUrl = (query: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+export const igSearchUrl = (name: string) => `https://www.google.com/search?q=${encodeURIComponent(name + ' Lebanon instagram')}`

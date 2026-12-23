@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { categoryOf, cleanUrl, igUrl, mapsSearchUrl, fmtDate, fmtScore, shareText, telHref, today, whatsappHref, WITH_WHO } from '../lib'
+import { categoryOf, cleanUrl, igUrl, igSearchUrl, mapsSearchUrl, fmtDate, fmtScore, shareText, telHref, today, whatsappHref, WITH_WHO } from '../lib'
 import { backend, useStore } from '../store'
 import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
@@ -120,6 +120,10 @@ function PlaceLinks({ place }: { place: Place }) {
   const maps = cleanUrl(branch?.mapsUrl || place.mapsUrl)
   const menu = cleanUrl(place.menuUrl)
   const ig = igUrl(place.instagram)
+  // a dashed button is a link we don't have yet: it searches for the place, or opens the edit page
+  const edit = `/place/${place.id}/edit`
+  const where = [place.name, branch?.name || place.area, 'Lebanon'].filter(Boolean).join(' ')
+  const hasMenu = ['Food', 'Dessert', 'Coffee', 'Bakery'].includes(place.category)
   const pick = (i: number) => { setPicked(i); localStorage.setItem(key, String(i)) }
 
   return (
@@ -132,20 +136,20 @@ function PlaceLinks({ place }: { place: Place }) {
         </label>
       )}
       <div className="grid2">
-        {phone && <a className="btn grow" href={telHref(phone)}><Icon name="phone" size={20} />Call</a>}
-        {maps && <a className="btn grow" href={maps} target="_blank" rel="noreferrer"><Icon name="pin" size={20} />Map</a>}
-        {menu && <a className="btn grow" href={menu} target="_blank" rel="noreferrer"><Icon name="menu" size={20} />Menu</a>}
-        {ig && <a className="btn grow" href={ig} target="_blank" rel="noreferrer"><Icon name="camera" size={20} />Instagram</a>}
+        {phone
+          ? <a className="btn grow" href={telHref(phone)}><Icon name="phone" size={20} />Call</a>
+          : <Link className="btn grow dashed" to={edit}><Icon name="phone" size={20} />Add phone</Link>}
+        <a className={'btn grow' + (maps ? '' : ' dashed')} href={maps || mapsSearchUrl(where)} target="_blank" rel="noreferrer">
+          <Icon name="pin" size={20} />Map
+        </a>
+        {menu
+          ? <a className="btn grow" href={menu} target="_blank" rel="noreferrer"><Icon name="menu" size={20} />Menu</a>
+          : hasMenu && <Link className="btn grow dashed" to={edit}><Icon name="menu" size={20} />Add menu</Link>}
+        <a className={'btn grow' + (ig ? '' : ' dashed')} href={ig || igSearchUrl(place.name)} target="_blank" rel="noreferrer">
+          <Icon name="camera" size={20} />Instagram
+        </a>
       </div>
       {phone && <p className="small">Phone: {phone}{branch?.name && place.branches.length > 1 ? ` (${branch.name})` : ''}</p>}
-      {(!phone || !maps || !ig) && (
-        <div className="row wrap small">
-          <span>Missing something?</span>
-          {!maps && <a className="link strong" href={mapsSearchUrl(`${place.name} ${place.area || 'Lebanon'}`)} target="_blank" rel="noreferrer">Find on Maps</a>}
-          {!ig && <a className="link strong" href={`https://www.google.com/search?q=${encodeURIComponent(place.name + ' Lebanon instagram')}`} target="_blank" rel="noreferrer">Find Instagram</a>}
-          <Link className="link strong" to={`/place/${place.id}/edit`}>Add details</Link>
-        </div>
-      )}
     </>
   )
 }
