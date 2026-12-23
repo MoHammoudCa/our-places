@@ -7,7 +7,7 @@ import { BackButton, Icon } from '../ui'
 import { PEOPLE } from './SignIn'
 
 // a want-to-go place only asks for a menu when it's somewhere to eat
-const HAS_MENU = ['Food', 'Dessert']
+const HAS_MENU = ['Food', 'Dessert', 'Coffee', 'Bakery']
 
 export default function AddPlace() {
   const { id } = useParams()
