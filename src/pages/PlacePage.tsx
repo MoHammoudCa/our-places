@@ -131,7 +131,7 @@ function PlaceLinks({ place }: { place: Place }) {
           </select>
         </label>
       )}
-      <div className="row wrap">
+      <div className="grid2">
         {phone && <a className="btn grow" href={telHref(phone)}><Icon name="phone" size={20} />Call</a>}
         {maps && <a className="btn grow" href={maps} target="_blank" rel="noreferrer"><Icon name="pin" size={20} />Map</a>}
         {menu && <a className="btn grow" href={menu} target="_blank" rel="noreferrer"><Icon name="menu" size={20} />Menu</a>}
