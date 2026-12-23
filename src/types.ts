@@ -23,6 +23,14 @@ export interface Place {
   wishSource: string
   addedBy: string
   createdAt: number
+  instagram: string // handle, without the @
+  branches: Branch[] // when the place has more than one location
+}
+
+export interface Branch {
+  name: string // area of the branch, e.g. "Hamra"
+  phone: string
+  mapsUrl: string
 }
 
 export type PlaceData = Omit<Place, 'id'>

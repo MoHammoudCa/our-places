@@ -29,7 +29,7 @@ export function blankPlace(uid: string): Omit<Place, 'id'> {
   return {
     name: '', category: 'Coffee', status: 'visited', area: '', phone: '', menuUrl: '', mapsUrl: '',
     priceLevel: 0, tags: [], orderNote: '', neverAgain: false, ratings: {}, wishSource: '',
-    addedBy: uid, createdAt: Date.now(),
+    addedBy: uid, createdAt: Date.now(), instagram: '', branches: [],
   }
 }
 
@@ -151,13 +151,33 @@ export function shareText(place: Place, visitCount: number) {
   if (place.orderNote) lines.push('', `🍽️ What to order: ${place.orderNote}`)
   if (visitCount > 1) lines.push(`We've been ${visitCount} times`)
   const links: string[] = []
-  if (place.phone) links.push(`📞 ${place.phone}`)
-  const maps = cleanUrl(place.mapsUrl)
-  if (maps) links.push(`🗺️ ${maps}`)
+  const branches = place.branches ?? []
+  if (branches.length > 1) {
+    for (const b of branches.slice(0, 4)) {
+      const bits = [b.phone && `📞 ${b.phone}`, cleanUrl(b.mapsUrl) && `🗺️ ${cleanUrl(b.mapsUrl)}`].filter(Boolean).join('\n   ')
+      if (bits) links.push(`*${b.name || 'Branch'}*\n   ${bits}`)
+    }
+  } else {
+    const phone = branches[0]?.phone || place.phone
+    if (phone) links.push(`📞 ${phone}`)
+    const maps = cleanUrl(branches[0]?.mapsUrl || place.mapsUrl)
+    if (maps) links.push(`🗺️ ${maps}`)
+  }
   const menu = cleanUrl(place.menuUrl)
   if (menu) links.push(`📋 Menu: ${menu}`)
+  if (place.instagram) links.push(`📸 ${igUrl(place.instagram)}`)
   if (links.length) lines.push('', ...links)
   return lines.join('\n')
 }
 
 export const whatsappHref = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`
+
+// accepts "@name", "name" or a full instagram.com link
+export function igHandle(raw: string) {
+  const s = raw.trim()
+  const m = s.match(/instagram\.com\/([\w.]+)/i)
+  return (m ? m[1] : s.replace(/^@/, '')).replace(/[^\w.]/g, '')
+}
+export const igUrl = (raw: string) => (igHandle(raw) ? `https://www.instagram.com/${igHandle(raw)}/` : '')
+
+export const mapsSearchUrl = (query: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`

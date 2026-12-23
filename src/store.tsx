@@ -84,7 +84,7 @@ export function StoreProvider({ user, children }: { user: AppUser; children: Rea
         }
         entries.push({
           place: {
-            name: item.name, category: item.category, status: 'visited', area: '', phone: '', menuUrl: '', mapsUrl: '',
+            name: item.name, category: item.category, status: 'visited', area: '', phone: '', menuUrl: '', mapsUrl: '', instagram: '', branches: [],
             priceLevel: item.priceLevel ?? 0, tags: [], orderNote: '', neverAgain: false, ratings: {}, wishSource: '',
             addedBy: user.uid, createdAt: Date.now(),
           },

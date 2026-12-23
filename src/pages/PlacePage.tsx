@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { categoryOf, cleanUrl, fmtDate, fmtScore, shareText, telHref, today, whatsappHref, WITH_WHO } from '../lib'
+import { categoryOf, cleanUrl, igUrl, mapsSearchUrl, fmtDate, fmtScore, shareText, telHref, today, whatsappHref, WITH_WHO } from '../lib'
 import { backend, useStore } from '../store'
 import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
@@ -111,6 +111,45 @@ function VisitForm({ place, visit, onDone }: { place: Place; visit?: Visit; onDo
   )
 }
 
+// Call, Map, Menu and Instagram; when the place has branches, pick which one first
+function PlaceLinks({ place }: { place: Place }) {
+  const key = `ourplaces.branch.${place.id}`
+  const [picked, setPicked] = useState(() => Number(localStorage.getItem(key)) || 0)
+  const branch = place.branches[Math.min(picked, place.branches.length - 1)]
+  const phone = branch?.phone || place.phone
+  const maps = cleanUrl(branch?.mapsUrl || place.mapsUrl)
+  const menu = cleanUrl(place.menuUrl)
+  const ig = igUrl(place.instagram)
+  const pick = (i: number) => { setPicked(i); localStorage.setItem(key, String(i)) }
+
+  return (
+    <>
+      {place.branches.length > 1 && (
+        <label className="field">Branch
+          <select className="input" value={Math.min(picked, place.branches.length - 1)} onChange={(e) => pick(Number(e.target.value))}>
+            {place.branches.map((b, i) => <option key={i} value={i}>{b.name || `Branch ${i + 1}`}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="row wrap">
+        {phone && <a className="btn grow" href={telHref(phone)}><Icon name="phone" size={20} />Call</a>}
+        {maps && <a className="btn grow" href={maps} target="_blank" rel="noreferrer"><Icon name="pin" size={20} />Map</a>}
+        {menu && <a className="btn grow" href={menu} target="_blank" rel="noreferrer"><Icon name="menu" size={20} />Menu</a>}
+        {ig && <a className="btn grow" href={ig} target="_blank" rel="noreferrer"><Icon name="camera" size={20} />Instagram</a>}
+      </div>
+      {phone && <p className="small">Phone: {phone}{branch?.name && place.branches.length > 1 ? ` (${branch.name})` : ''}</p>}
+      {(!phone || !maps || !ig) && (
+        <div className="row wrap small">
+          <span>Missing something?</span>
+          {!maps && <a className="link strong" href={mapsSearchUrl(`${place.name} ${place.area || 'Lebanon'}`)} target="_blank" rel="noreferrer">Find on Maps</a>}
+          {!ig && <a className="link strong" href={`https://www.google.com/search?q=${encodeURIComponent(place.name + ' Lebanon instagram')}`} target="_blank" rel="noreferrer">Find Instagram</a>}
+          <Link className="link strong" to={`/place/${place.id}/edit`}>Add details</Link>
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function PlacePage() {
   const { id } = useParams()
   const { places, stats, config, user, nameOf } = useStore()
@@ -125,8 +164,6 @@ export default function PlacePage() {
   const s = stats.get(place.id)
   const visits = s?.visits ?? []
   const shown = showAll ? visits : visits.slice(0, 5)
-  const menu = cleanUrl(place.menuUrl)
-  const maps = cleanUrl(place.mapsUrl)
   const others = Object.entries(place.ratings).filter(([uid]) => uid !== user.uid)
   const sub = [place.category, place.priceLevel > 0 && '$'.repeat(place.priceLevel), place.area].filter(Boolean).join(', ')
 
@@ -147,15 +184,7 @@ export default function PlacePage() {
       </div>
 
       <div className="page tight-top">
-        <div className="row wrap">
-          {place.phone && <a className="btn grow" href={telHref(place.phone)}><Icon name="phone" size={20} />Call</a>}
-          {menu && <a className="btn grow" href={menu} target="_blank" rel="noreferrer"><Icon name="menu" size={20} />Menu</a>}
-          {maps && <a className="btn grow" href={maps} target="_blank" rel="noreferrer"><Icon name="pin" size={20} />Map</a>}
-          {!place.phone && !menu && (
-            <Link className="btn dashed grow" to={`/place/${place.id}/edit`}><Icon name="plus" size={20} />Add phone and menu</Link>
-          )}
-        </div>
-        {place.phone && <p className="small">Phone: {place.phone}</p>}
+        <PlaceLinks place={place} />
         <a className="btn" style={{ background: '#7CE0C3' }} href={whatsappHref(shareText(place, visits.length))} target="_blank" rel="noreferrer">
           <Icon name="share" size={20} />Share on WhatsApp
         </a>

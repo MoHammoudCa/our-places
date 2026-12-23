@@ -1,5 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { PALETTE } from '../lib'
+import { igHandle, PALETTE } from '../lib'
+import type { Branch, PlaceData } from '../types'
+
+interface DetailEntry { name?: string; phone?: string; mapsUrl?: string; menuUrl?: string; area?: string; instagram?: string; branches?: Partial<Branch>[] }
 import { backend, useStore } from '../store'
 import { BackButton, Icon } from '../ui'
 
@@ -22,6 +25,30 @@ export default function Settings() {
     backend.saveConfig({ categories: config.categories.filter((c) => c.name !== target) })
   }
 
+  // phone, Maps, menu, Instagram and branches for places we already have; only empty fields are filled
+  async function fillDetails(list: DetailEntry[]) {
+    const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '')
+    let updated = 0
+    for (const d of list) {
+      const place = places.find((p) => norm(p.name) === norm(d.name ?? ''))
+      if (!place) continue
+      const patch: Partial<PlaceData> = {}
+      if (!place.phone && d.phone) patch.phone = d.phone
+      if (!place.mapsUrl && d.mapsUrl) patch.mapsUrl = d.mapsUrl
+      if (!place.menuUrl && d.menuUrl) patch.menuUrl = d.menuUrl
+      if (!place.area && d.area) patch.area = d.area
+      if (!place.instagram && d.instagram) patch.instagram = igHandle(d.instagram)
+      if (!place.branches?.length && d.branches?.length) {
+        patch.branches = d.branches.map((b) => ({ name: b.name ?? '', phone: b.phone ?? '', mapsUrl: b.mapsUrl ?? '' }))
+      }
+      if (!Object.keys(patch).length) continue
+      if (patch.branches && !('instagram' in patch)) patch.instagram = place.instagram ?? ''
+      await backend.patchPlace(place.id, patch)
+      updated++
+    }
+    return `Filled in details for ${updated} ${updated === 1 ? 'place' : 'places'}. Anything you had already typed was kept.`
+  }
+
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -29,7 +56,13 @@ export default function Settings() {
     setBusy(true)
     setMessage('')
     try {
-      const result = await importHistory(JSON.parse(await file.text()))
+      const raw = JSON.parse(await file.text())
+      if (Array.isArray(raw?.details)) {
+        setMessage(await fillDetails(raw.details))
+        setBusy(false)
+        return
+      }
+      const result = await importHistory(raw)
       setMessage(`Added ${result.added} places.` + (result.skipped ? ` Skipped ${result.skipped} you already had.` : ''))
     } catch (err) {
       setMessage(err instanceof SyntaxError ? "That file isn't valid JSON." : (err as Error).message)
@@ -77,10 +110,10 @@ export default function Settings() {
       </div>
 
       <div className="card shadow col gap" style={{ background: '#A9BDFF' }}>
-        <h2>Your history</h2>
-        <p className="small">Load the history.json file made from your expense report. Places you already have are skipped, so loading it twice is safe.</p>
+        <h2>Import a file</h2>
+        <p className="small">Load history.json (your expense history) or place-details.json (phones, maps, menus and Instagram). Nothing you already have is overwritten, so loading a file twice is safe.</p>
         <label className={'btn' + (busy ? ' disabled' : '')} style={{ background: '#fff' }}>
-          {busy ? 'Importing...' : 'Import history'}
+          {busy ? 'Importing...' : 'Choose a file'}
           <input type="file" accept="application/json,.json" hidden disabled={busy} onChange={onFile} />
         </label>
         {message && <p className="small strong" role="status">{message}</p>}

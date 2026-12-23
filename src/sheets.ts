@@ -19,6 +19,8 @@ const CACHE = 'ourplaces.cache'
 // movies and series live in the config tab as one row each ("show:<id>" plus the details as JSON),
 // so the sheet's script didn't need changing to store them
 const SHOW = 'show:'
+// a place's Instagram and branch list sit in the config tab too, one "info:<place id>" row each
+const INFO = 'info:'
 
 let authListener: ((user: AppUser | null) => void) | null = null
 let dataListener: ((snap: Snapshot) => void) | null = null
@@ -68,6 +70,7 @@ function parse<T>(text: string, fallback: T): T {
 
 function toPlace(r: Row): Place {
   return {
+    instagram: '', branches: [],
     id: r.id, name: r.name, category: r.category,
     status: r.status === 'wishlist' ? 'wishlist' : 'visited',
     area: r.area, phone: r.phone, menuUrl: r.menuUrl, mapsUrl: r.mapsUrl,
@@ -77,6 +80,12 @@ function toPlace(r: Row): Place {
     ratings: parse(r.ratings, {}),
     wishSource: r.wishSource, addedBy: r.addedBy, createdAt: Number(r.createdAt) || 0,
   }
+}
+
+function infoOps(id: string, p: Partial<Place>, always = false): Op[] {
+  if (!always && !p.instagram && !p.branches?.length) return []
+  const value = JSON.stringify({ instagram: p.instagram ?? '', branches: p.branches ?? [] })
+  return [{ type: 'put', sheet: 'config', id: INFO + id, row: { id: INFO + id, value } }]
 }
 
 function placeRow(id: string, p: Partial<PlaceData>) {
@@ -89,7 +98,9 @@ function placeRow(id: string, p: Partial<PlaceData>) {
 function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[] }): Snapshot {
   const config: Partial<Config> = {}
   const shows: Show[] = []
+  const info = new Map<string, { instagram?: string; branches?: Place['branches'] }>()
   for (const row of data.config) {
+    if (row.id.startsWith(INFO)) info.set(row.id.slice(INFO.length), parse(row.value, {}))
     if (row.id === 'categories') config.categories = parse(row.value, [])
     if (row.id === 'togetherOnly') config.togetherOnly = row.value === 'true'
     if (row.id.startsWith(SHOW)) {
@@ -98,7 +109,10 @@ function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[] }): Snap
     }
   }
   return {
-    places: data.places.map(toPlace),
+    places: data.places.map(toPlace).map((p) => {
+      const extra = info.get(p.id)
+      return extra ? { ...p, instagram: extra.instagram ?? '', branches: extra.branches ?? [] } : p
+    }),
     visits: data.visits.map((v) => ({ ...v, withWho: v.withWho || 'together' }) as Visit),
     shows,
     config,
@@ -182,15 +196,18 @@ export const sheetsBackend: Backend = {
     const placeId = newId()
     state.places = [...state.places, { ...data, id: placeId }]
     emit()
-    send([{ type: 'put', sheet: 'places', id: placeId, row: placeRow(placeId, data) }])
+    send([{ type: 'put', sheet: 'places', id: placeId, row: placeRow(placeId, data) }, ...infoOps(placeId, data)])
     return placeId
   },
 
   async patchPlace(id, patch) {
     state.places = state.places.map((p) => (p.id === id ? { ...p, ...patch } : p))
     emit()
-    const { id: _id, ...row } = placeRow(id, patch)
-    send([{ type: 'patch', sheet: 'places', id, row }])
+    const { id: _id, instagram: _ig, branches: _br, ...row } = placeRow(id, patch)
+    const ops: Op[] = Object.keys(row).length ? [{ type: 'patch', sheet: 'places', id, row }] : []
+    const place = state.places.find((p) => p.id === id)
+    if (place && ('instagram' in patch || 'branches' in patch)) ops.push(...infoOps(id, place, true))
+    if (ops.length) send(ops)
   },
 
   async deletePlace(id, visitIds) {
@@ -200,6 +217,7 @@ export const sheetsBackend: Backend = {
     send([
       ...visitIds.map((v): Op => ({ type: 'delete', sheet: 'visits', id: v })),
       { type: 'delete', sheet: 'places', id },
+      { type: 'delete', sheet: 'config', id: INFO + id },
     ])
   },
 

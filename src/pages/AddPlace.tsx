@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { blankPlace, plural } from '../lib'
+import { blankPlace, igHandle, plural } from '../lib'
+import type { Branch } from '../types'
 import { backend, useStore } from '../store'
 import { BackButton, Icon } from '../ui'
 import { PEOPLE } from './SignIn'
@@ -18,7 +19,7 @@ export default function AddPlace() {
   const [form, setForm] = useState(() => {
     if (existing) {
       const { id: _id, ...data } = existing
-      return data
+      return { ...data, instagram: data.instagram ?? '', branches: data.branches ?? [] }
     }
     return { ...blankPlace(user.uid), status: params.has('wish') ? 'wishlist' as const : 'visited' as const }
   })
@@ -28,6 +29,8 @@ export default function AddPlace() {
 
   if (id && !existing) return <div className="page"><h1>Place not found</h1><Link className="btn" to="/">Back to places</Link></div>
 
+  const setBranch = (i: number, patch: Partial<Branch>) =>
+    setForm((f) => ({ ...f, branches: f.branches.map((b, j) => (j === i ? { ...b, ...patch } : b)) }))
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
   const name = form.name.trim()
   const twin = places.find((p) => p.id !== id && p.name.trim().toLowerCase() === name.toLowerCase())
@@ -36,7 +39,7 @@ export default function AddPlace() {
     e.preventDefault()
     if (!name || saving) return
     setSaving(true)
-    const data = { ...form, name, tags: tags.split(',').map((t) => t.trim()).filter(Boolean) }
+    const data = { ...form, name, instagram: igHandle(form.instagram), branches: form.branches.filter((b) => b.name.trim() || b.phone.trim() || b.mapsUrl.trim()), tags: tags.split(',').map((t) => t.trim()).filter(Boolean) }
     const savedId = await backend.savePlace(id ?? null, data)
     navigate(`/place/${savedId}`, { replace: true })
   }
@@ -94,6 +97,26 @@ export default function AddPlace() {
       <label className="field">Google Maps link
         <input className="input" inputMode="url" value={form.mapsUrl} placeholder="Paste the link" onChange={(e) => set('mapsUrl', e.target.value)} />
       </label>
+      <label className="field">Instagram
+        <input className="input" value={form.instagram} placeholder="@name or link" autoCapitalize="none" onChange={(e) => set('instagram', e.target.value)} />
+      </label>
+
+      <div className="field">Branches
+        {form.branches.map((b, i) => (
+          <div key={i} className="card col gap">
+            <div className="row">
+              <input className="input grow" value={b.name} placeholder="Branch, e.g. Hamra" aria-label="Branch name"
+                onChange={(e) => setBranch(i, { name: e.target.value })} />
+              <button type="button" className="plain" aria-label="Remove branch" onClick={() => set('branches', form.branches.filter((_, j) => j !== i))}><Icon name="x" /></button>
+            </div>
+            <input className="input" type="tel" inputMode="tel" value={b.phone} placeholder="Phone" aria-label="Branch phone" onChange={(e) => setBranch(i, { phone: e.target.value })} />
+            <input className="input" inputMode="url" value={b.mapsUrl} placeholder="Google Maps link" aria-label="Branch Maps link" onChange={(e) => setBranch(i, { mapsUrl: e.target.value })} />
+          </div>
+        ))}
+        <button type="button" className="btn dashed" onClick={() => set('branches', [...form.branches, { name: '', phone: '', mapsUrl: '' }])}>
+          <Icon name="plus" size={20} />Add a branch
+        </button>
+      </div>
 
       <div className="field">Price
         <div className="chips">
