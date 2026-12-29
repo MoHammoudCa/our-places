@@ -25,14 +25,16 @@ function doPost(e) {
   if (body.key !== PASSCODE) return reply({ error: 'wrong passcode' })
 
   if (body.action === 'load') {
-    return reply({ places: readAll('places'), visits: readAll('visits'), config: readAll('config') })
+    return reply({ places: readAll('places'), visits: readAll('visits'), config: readAll('config'), photos: !!photoFolderId() })
   }
+  if (body.action === 'photos') return reply({ photos: readPhotos(body.ids || []) })
 
   // two phones can save at the same moment, so take turns
   const lock = LockService.getScriptLock()
   lock.waitLock(20000)
   try {
-    (body.ops || []).forEach(applyOp)
+    if (body.action === 'savePhoto') return reply(savePhoto(body))
+    ;(body.ops || []).forEach(applyOp)
   } finally {
     lock.releaseLock()
   }
@@ -112,6 +114,9 @@ function applyOp(op) {
     writeRows(sheet, at > 0 ? at : sheet.getLastRow() + 1, [asRow(op.row)])
   } else if (op.type === 'delete') {
     if (at > 0) sheet.deleteRow(at)
+    if (op.sheet === 'visits') {
+      try { dropPhoto(op.id) } catch (err) { /* a problem in Drive shouldn't stop the visit from going */ }
+    }
   } else if (op.type === 'patch' && at > 0) {
     // only touch the cells that changed, so two people editing one place don't undo each other
     Object.keys(op.row).forEach(function (col) {
@@ -125,4 +130,72 @@ function applyOp(op) {
     ratings[op.who] = op.rating
     cell.setNumberFormat('@').setValue(JSON.stringify(ratings))
   }
+}
+
+// ---- one photo per visit
+// The photos are files in a private folder in your Drive, named after their visit. The config tab only
+// notes that a visit has one ("photo:<visit id>"). Run setupPhotos once from the editor to turn this on:
+// it asks for access to Drive and creates the folder. Until then the site hides the photo button.
+
+function setupPhotos() {
+  const props = PropertiesService.getScriptProperties()
+  let folder = null
+  try { folder = DriveApp.getFolderById(photoFolderId()) } catch (err) { folder = null }
+  if (!folder || folder.isTrashed()) {
+    folder = DriveApp.createFolder('Our places photos')
+    props.setProperty('photoFolder', folder.getId())
+  }
+  Logger.log('Photos are on. They are kept in: ' + folder.getUrl())
+}
+
+function photoFolderId() {
+  return PropertiesService.getScriptProperties().getProperty('photoFolder') || ''
+}
+
+// Files are always looked up by name inside our own folder, never by an address the site sends,
+// so nothing else in your Drive can be read through here.
+function photoFiles(id) {
+  const found = []
+  const files = DriveApp.getFolderById(photoFolderId()).getFilesByName(id + '.jpg')
+  while (files.hasNext()) found.push(files.next())
+  return found
+}
+
+const goodId = function (id) { return /^[A-Za-z0-9_-]{1,80}$/.test(String(id)) }
+
+function savePhoto(body) {
+  if (!photoFolderId() || !goodId(body.id)) return { error: 'photos are off' }
+  if (!body.data) {
+    dropPhoto(body.id)
+    return { ok: true, photo: true }
+  }
+  if (body.data.length > 1500000) return { error: 'photo too big' }
+  const bytes = Utilities.base64Decode(body.data)
+  if ((bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216) return { error: 'not a JPEG' }
+  const old = photoFiles(body.id)
+  DriveApp.getFolderById(photoFolderId()).createFile(Utilities.newBlob(bytes, 'image/jpeg', body.id + '.jpg'))
+  old.forEach(function (file) { file.setTrashed(true) })
+  const row = 'photo:' + body.id
+  applyOp({ type: 'put', sheet: 'config', id: row, row: { id: row, value: String(Number(body.version) || Date.now()) } })
+  return { ok: true, photo: true }
+}
+
+// to Drive's trash, where it can be brought back for 30 days
+function dropPhoto(id) {
+  if (!photoFolderId() || !goodId(id)) return
+  const sheet = getSheet('config')
+  const at = findRow(sheet, 'photo:' + id)
+  if (at < 0) return
+  sheet.deleteRow(at)
+  photoFiles(id).forEach(function (file) { file.setTrashed(true) })
+}
+
+function readPhotos(ids) {
+  const photos = {}
+  if (!photoFolderId()) return photos
+  ids.slice(0, 6).filter(goodId).forEach(function (id) {
+    const file = photoFiles(id)[0]
+    if (file) photos[id] = Utilities.base64Encode(file.getBlob().getBytes())
+  })
+  return photos
 }

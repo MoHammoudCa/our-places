@@ -1,4 +1,5 @@
 import { SHEET_API } from './config'
+import { forgetPhotos, rememberPhoto } from './photos'
 import type { AppUser, Backend, Config, Place, PlaceData, Rating, Show, Snapshot, Visit } from './types'
 
 // The Google Sheet is the database. apps-script/Code.gs answers these requests.
@@ -21,11 +22,13 @@ const CACHE = 'ourplaces.cache'
 const SHOW = 'show:'
 // a place's Instagram and branch list sit in the config tab too, one "info:<place id>" row each
 const INFO = 'info:'
+// "photo:<visit id>" says when that visit's photo was saved; the photo itself is a file in Drive
+const PHOTO = 'photo:'
 
 let authListener: ((user: AppUser | null) => void) | null = null
 let dataListener: ((snap: Snapshot) => void) | null = null
 let errorListener: ((err: Error) => void) | null = null
-let state: Snapshot = { places: [], visits: [], shows: [], config: {} }
+let state: Snapshot = { places: [], visits: [], shows: [], config: {}, photos: {}, canPhoto: false }
 let queue: Promise<unknown> = Promise.resolve()
 let pending = 0
 
@@ -95,12 +98,14 @@ function placeRow(id: string, p: Partial<PlaceData>) {
   return row
 }
 
-function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[] }): Snapshot {
+function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[]; photos?: boolean }): Snapshot {
   const config: Partial<Config> = {}
   const shows: Show[] = []
+  const photos: Record<string, string> = {}
   const info = new Map<string, { instagram?: string; branches?: Place['branches'] }>()
   for (const row of data.config) {
     if (row.id.startsWith(INFO)) info.set(row.id.slice(INFO.length), parse(row.value, {}))
+    if (row.id.startsWith(PHOTO) && row.value) photos[row.id.slice(PHOTO.length)] = row.value
     if (row.id === 'categories') config.categories = parse(row.value, [])
     if (row.id === 'togetherOnly') config.togetherOnly = row.value === 'true'
     if (row.id.startsWith(SHOW)) {
@@ -116,6 +121,8 @@ function toSnapshot(data: { places: Row[]; visits: Row[]; config: Row[] }): Snap
     visits: data.visits.map((v) => ({ ...v, withWho: v.withWho || 'together' }) as Visit),
     shows,
     config,
+    photos,
+    canPhoto: data.photos === true,
   }
 }
 
@@ -159,6 +166,7 @@ export const sheetsBackend: Backend = {
     localStorage.removeItem(ME)
     localStorage.removeItem(KEY)
     localStorage.removeItem(CACHE)
+    forgetPhotos()
     authListener?.(null)
   },
 
@@ -168,7 +176,7 @@ export const sheetsBackend: Backend = {
     // show the last copy straight away, then swap in the fresh one when the sheet answers
     const cached = parse<Snapshot | null>(localStorage.getItem(CACHE) ?? '', null)
     if (cached?.places) {
-      state = { ...cached, shows: cached.shows ?? [] }
+      state = { ...cached, shows: cached.shows ?? [], photos: cached.photos ?? {}, canPhoto: cached.canPhoto ?? false }
       emit()
       refresh().catch(() => errorListener?.(new Error("Couldn't refresh from the sheet, showing the last saved copy.")))
     } else {
@@ -232,6 +240,7 @@ export const sheetsBackend: Backend = {
     state.visits = [...state.visits, { ...visit, id }]
     emit()
     send([{ type: 'put', sheet: 'visits', id, row: { ...visit, id } }])
+    return id
   },
 
   async updateVisit(id, patch) {
@@ -243,7 +252,35 @@ export const sheetsBackend: Backend = {
   async deleteVisit(id) {
     state.visits = state.visits.filter((v) => v.id !== id)
     emit()
-    send([{ type: 'delete', sheet: 'visits', id }])
+    send([{ type: 'delete', sheet: 'visits', id }]) // the script puts its photo in Drive's trash too
+  },
+
+  async savePhoto(id, data) {
+    const before = state.photos
+    const version = String(Date.now())
+    const { [id]: _old, ...others } = before
+    if (data) rememberPhoto(id, version, data)
+    state.photos = data ? { ...others, [id]: version } : others
+    emit()
+    pending++
+    // in the same line as the other changes, so a new visit is in the sheet before its photo
+    queue = queue
+      .then(() => call({ action: 'savePhoto', id, version, data: data.slice(data.indexOf(',') + 1) }))
+      .then((answer) => { if (!answer.photo) throw new Error() })
+      .catch(() => {
+        const { [id]: _failed, ...rest } = state.photos
+        state.photos = before[id] ? { ...rest, [id]: before[id] } : rest
+        emit()
+        errorListener?.(new Error(data ? "The photo didn't save, but the visit is there. Open the visit and add the photo again." : "The photo wasn't removed. Check your connection and try again."))
+      })
+      .finally(() => { pending-- })
+  },
+
+  async getPhotos(ids) {
+    const answer = await call({ action: 'photos', ids })
+    const found: Record<string, string> = {}
+    for (const [id, data] of Object.entries((answer.photos ?? {}) as Record<string, string>)) found[id] = 'data:image/jpeg;base64,' + data
+    return found
   },
 
   async saveConfig(patch) {

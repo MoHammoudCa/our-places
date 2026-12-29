@@ -13,6 +13,8 @@ interface Store {
   visits: Visit[]
   shows: Show[]
   config: Config
+  photos: Record<string, string>
+  canPhoto: boolean
   stats: Map<string, PlaceStats>
   nameOf(uid: string): string
   importHistory(raw: unknown): Promise<{ added: number; skipped: number }>
@@ -67,6 +69,8 @@ export function StoreProvider({ user, children }: { user: AppUser; children: Rea
     visits: snap.visits,
     shows: snap.shows ?? [],
     config,
+    photos: snap.photos,
+    canPhoto: snap.canPhoto,
     stats,
     nameOf: (uid) => (uid === user.uid ? 'You' : uid),
 

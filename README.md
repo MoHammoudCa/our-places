@@ -63,6 +63,14 @@ You need a free [GitHub account](https://github.com/signup).
 | A red cross in the Actions tab | Check that Settings > Pages > Source is **GitHub Actions**. Then open the failed run and press **Re-run jobs**. If you just edited `config.ts`, look for a missing quote mark. |
 | The site shows an old version | Press the round arrow at the top. GitHub can take up to 10 minutes. |
 
+**Turning on visit photos (optional):** each visit can have one photo. They're kept as files in a private "Our places photos" folder in your Drive, and the site shows the photo button only once this is done.
+
+1. In the Apps Script editor, make sure the code is the current [`apps-script/Code.gs`](apps-script/Code.gs), with your passcode in it. Save.
+2. In the toolbar, choose `setupPhotos` in the list of functions and press **Run**. Google asks for access to Drive, because the script has to create the folder and the photo files. Allow it.
+3. **Deploy > Manage deployments > the pencil > Version: New version > Deploy**.
+
+Do step 2 before step 3. Photos are shrunk on the phone first, which also removes the location saved in them. Deleting a photo or its visit moves the file to Drive's trash.
+
 **Changing the script or the passcode later:** in the Apps Script editor use **Deploy > Manage deployments > the pencil > Version: New version > Deploy**. That keeps the same link. A "New deployment" gives you a different link, and the old one keeps working with the old passcode.
 
 ## Is my data safe?

@@ -96,6 +96,8 @@ export interface Snapshot {
   visits: Visit[]
   shows: Show[]
   config: Partial<Config>
+  photos: Record<string, string> // visit id -> when its photo was saved
+  canPhoto: boolean // the sheet's script is new enough to keep photos, and has been set up for it
 }
 
 // both the Google Sheet layer and the demo layer implement this
@@ -108,9 +110,11 @@ export interface Backend {
   patchPlace(id: string, patch: Partial<PlaceData>): Promise<void>
   deletePlace(id: string, visitIds: string[]): Promise<void>
   setRating(placeId: string, uid: string, rating: Rating): Promise<void>
-  addVisit(visit: VisitData): Promise<void>
+  addVisit(visit: VisitData): Promise<string>
   updateVisit(id: string, patch: Partial<VisitData>): Promise<void>
   deleteVisit(id: string): Promise<void>
+  savePhoto(visitId: string, data: string): Promise<void> // data: a JPEG as a data: address, '' removes it
+  getPhotos(visitIds: string[]): Promise<Record<string, string>>
   saveConfig(patch: Partial<Config>): Promise<void>
   importAll(entries: ImportEntry[]): Promise<void>
   saveShow(id: string | null, data: ShowData): Promise<string>

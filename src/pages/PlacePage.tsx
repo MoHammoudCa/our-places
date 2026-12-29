@@ -4,6 +4,7 @@ import { categoryOf, cleanUrl, igUrl, igSearchUrl, mapsSearchUrl, fmtDate, fmtSc
 import { backend, useStore } from '../store'
 import type { Place, Visit, WithWho } from '../types'
 import { blankShow, findShow } from '../watchlib'
+import { PhotoField, PhotoStrip } from '../Photo'
 import { BackButton, Badge, Icon, StarInput, Stars } from '../ui'
 
 function MyRating({ place }: { place: Place }) {
@@ -53,20 +54,23 @@ function MyRating({ place }: { place: Place }) {
 }
 
 function VisitForm({ place, visit, onDone }: { place: Place; visit?: Visit; onDone(): void }) {
-  const { user, shows } = useStore()
+  const { user, shows, canPhoto } = useStore()
   const [date, setDate] = useState(visit?.date ?? today())
   const [withWho, setWithWho] = useState<WithWho>(visit?.withWho ?? 'together')
   const [note, setNote] = useState(visit?.note ?? '')
+  const [photo, setPhoto] = useState<string>() // see PhotoField
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (visit) {
       await backend.updateVisit(visit.id, { date, withWho, note: note.trim() })
+      if (photo !== undefined) await backend.savePhoto(visit.id, photo)
       onDone()
       return
     }
-    await backend.addVisit({ placeId: place.id, date, withWho, note: note.trim(), createdBy: user.uid })
+    const visitId = await backend.addVisit({ placeId: place.id, date, withWho, note: note.trim(), createdBy: user.uid })
+    if (photo) await backend.savePhoto(visitId, photo)
     // a film named on a cinema trip goes on the watched list too, ready to rate
     const film = note.trim()
     if (place.category === 'Cinema' && film) {
@@ -97,6 +101,7 @@ function VisitForm({ place, visit, onDone }: { place: Place; visit?: Visit; onDo
       <label className="field">Note
         <input className="input" value={note} placeholder={place.category === 'Cinema' ? 'Which film?' : 'Anything to remember?'} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {canPhoto && <PhotoField visitId={visit?.id} value={photo} onChange={setPhoto} />}
       <div className="row">
         <button className="btn grow" type="submit" style={{ background: '#fff' }}>{visit ? 'Save changes' : 'Save visit'}</button>
         <button className="btn grow" type="button" onClick={onDone}>Cancel</button>
@@ -156,7 +161,7 @@ function PlaceLinks({ place }: { place: Place }) {
 
 export default function PlacePage() {
   const { id } = useParams()
-  const { places, stats, config, user, nameOf } = useStore()
+  const { places, stats, config, user, nameOf, photos } = useStore()
   const [logging, setLogging] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -238,6 +243,8 @@ export default function PlacePage() {
           <div className="row wrap">{place.tags.map((t) => <span key={t} className="fact">{t}</span>)}</div>
         )}
 
+        <PhotoStrip visits={visits} />
+
         {visits.length > 0 && (
           <div className="col">
             <div className="row between">
@@ -253,6 +260,7 @@ export default function PlacePage() {
                 aria-label={`Edit the visit on ${fmtDate(v.date)}`} onClick={() => setEditing(v.id)}>
                 <span className="strong">{fmtDate(v.date)}</span>
                 <span className="small grow">{v.note}</span>
+                {photos[v.id] && <Icon name="picture" size={18} label="Has a photo" />}
                 <span className="tag" style={{ background: v.withWho === 'together' ? '#7CE0C3' : '#fff' }}>{WITH_WHO[v.withWho] ?? v.withWho}</span>
                 <Icon name="pencil" size={16} />
               </button>

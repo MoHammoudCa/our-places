@@ -9,10 +9,12 @@ let places: Place[] = []
 let visits: Visit[] = []
 let shows: Show[] = []
 let config: Partial<Config> = {}
+let photos: Record<string, string> = {}
+const photoData: Record<string, string> = {}
 let listener: ((snap: Snapshot) => void) | null = null
 let seq = 0
 const nextId = () => `d${++seq}`
-const emit = () => listener?.({ places: [...places], visits: [...visits], shows: [...shows], config: { ...config } })
+const emit = () => listener?.({ places: [...places], visits: [...visits], shows: [...shows], config: { ...config }, photos, canPhoto: true })
 
 function daysAgo(n: number) {
   const d = new Date()
@@ -93,8 +95,10 @@ export const demoBackend: Backend = {
   },
 
   async addVisit(visit) {
-    visits = [...visits, { ...visit, id: nextId() }]
+    const id = nextId()
+    visits = [...visits, { ...visit, id }]
     emit()
+    return id
   },
 
   async updateVisit(id, patch) {
@@ -105,6 +109,17 @@ export const demoBackend: Backend = {
   async deleteVisit(id) {
     visits = visits.filter((v) => v.id !== id)
     emit()
+  },
+
+  async savePhoto(id, data) {
+    const { [id]: _old, ...others } = photos
+    photoData[id] = data
+    photos = data ? { ...others, [id]: String(Date.now()) } : others
+    emit()
+  },
+
+  async getPhotos(ids) {
+    return Object.fromEntries(ids.map((id) => [id, photoData[id]]))
   },
 
   async saveConfig(patch) {
