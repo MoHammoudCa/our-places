@@ -1,5 +1,6 @@
 // Our places: this script turns the Google Sheet into the site's database.
-// Paste it into Extensions > Apps Script of the sheet, set the passcode below,
+// Paste it into Extensions > Apps Script of the sheet, set the passcode below (12 characters
+// or more: anyone can reach the script's address, so a long passcode is what keeps your data private),
 // then Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
 
 const PASSCODE = 'change-this-word'
@@ -17,6 +18,9 @@ function doPost(e) {
     body = JSON.parse(e.postData.contents)
   } catch (err) {
     return reply({ error: 'bad request' })
+  }
+  if (PASSCODE === 'change-this-word' || PASSCODE.length < 12) {
+    return reply({ error: 'The script needs a passcode of your own, at least 12 characters long. Change PASSCODE in the script and deploy a new version.' })
   }
   if (body.key !== PASSCODE) return reply({ error: 'wrong passcode' })
 

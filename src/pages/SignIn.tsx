@@ -1,11 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { PEOPLE } from '../config'
 import { backend } from '../store'
 import { Icon } from '../ui'
-
-export const PEOPLE = [
-  { name: 'Mhmd', color: '#FFE14D', tilt: -8 },
-  { name: 'Rimo', color: '#FF9EBB', tilt: 7 },
-]
 
 function NamePicker({ value, onChange }: { value: string; onChange(name: string): void }) {
   const [open, setOpen] = useState(false)

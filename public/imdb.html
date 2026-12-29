@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>IMDb lookup</title>
+<!-- Loaded by src/posters.ts in a sandboxed frame, so IMDb's script can't see the site's storage.
+     It's a page of its own because the site itself doesn't allow scripts from anywhere else. -->
+<script>
+  var parts = location.hash.slice(1).split('/')
+  var key = parts[0], query = parts[1] || ''
+  function send(msg) { msg.key = key; parent.postMessage(msg, '*') }
+  if (/^[a-z0-9]{1,60}$/.test(query)) {
+    window['imdb$' + query] = function (r) { send({ hits: (r && r.d) || [] }) }
+    var s = document.createElement('script')
+    s.src = 'https://v3.sg.media-imdb.com/suggests/' + query.charAt(0) + '/' + query + '.json'
+    s.onerror = function () { send({ error: true }) }
+    document.head.appendChild(s)
+  } else send({ error: true })
+</script>

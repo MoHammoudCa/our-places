@@ -4,7 +4,7 @@ import { blankPlace, igHandle, plural } from '../lib'
 import type { Branch } from '../types'
 import { backend, useStore } from '../store'
 import { BackButton, Icon } from '../ui'
-import { PEOPLE } from './SignIn'
+import { PEOPLE } from '../config'
 
 // a want-to-go place only asks for a menu when it's somewhere to eat
 const HAS_MENU = ['Food', 'Dessert', 'Coffee', 'Bakery']

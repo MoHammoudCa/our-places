@@ -45,10 +45,7 @@ function imdbSuggest(query: string): Promise<ImdbHit[]> {
     }
     const timer = setTimeout(() => done(() => reject(new Error('timeout'))), 12000)
     window.addEventListener('message', onMessage)
-    const url = `https://v3.sg.media-imdb.com/suggests/${query.charAt(0)}/${query}.json`
-    frame.srcdoc = `<script>
-      window['imdb$${query}'] = function (r) { parent.postMessage({ key: '${key}', hits: (r && r.d) || [] }, '*') }
-    </script><script src="${url}" onerror="parent.postMessage({ key: '${key}', error: true }, '*')"></script>`
+    frame.src = `./imdb.html#${key}/${query}` // public/imdb.html
     document.body.appendChild(frame)
   })
 }
