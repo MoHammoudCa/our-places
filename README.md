@@ -26,7 +26,7 @@ There are four steps: make the sheet, copy the project, connect the two, then op
 1. Go to [sheets.new](https://sheets.new) to create an empty Google Sheet. Call it whatever you like.
 2. In the sheet's menu, open **Extensions > Apps Script**. A code editor opens in a new tab.
 3. Delete everything in the editor. Open [`apps-script/Code.gs`](apps-script/Code.gs) here on GitHub, press the copy button at the top right of the file, and paste it into the editor.
-4. Near the top, find the line that starts with `const PASSCODE`. Replace `change-this-word` with your own passcode, keeping the quote marks. Use at least 12 characters. Four random words are easy to type and hard to guess, for example the style of `lamp river tiger bread` (pick your own, not these).
+4. Near the top, find the line that starts with `const PASSCODE`. Replace `change-this-word` with your own passcode, keeping the quote marks. Use at least 6 characters. Longer is safer: four random words are easy to type and hard to guess, for example the style of `lamp river tiger bread` (pick your own, not these).
 5. Press the save icon, then **Deploy > New deployment**. Press the gear next to "Select type" and choose **Web app**.
 6. Set **Execute as** to **Me** and **Who has access** to **Anyone**, then press **Deploy**.
 7. Google asks for permission. Pick your account. You'll probably see "Google hasn't verified this app", because it's a private script that you just pasted in. Press **Advanced**, then **Go to (your project's name)**, then **Allow**.
@@ -58,7 +58,7 @@ You need a free [GitHub account](https://github.com/signup).
 | What you see | What to do |
 |---|---|
 | "Wrong passcode." | Check the spelling, capitals and spaces against `PASSCODE` in the script. If you changed the script after deploying it, deploy a new version. |
-| "The script needs a passcode of your own" | `PASSCODE` is still the example, or shorter than 12 characters. Change it and deploy a new version. |
+| "The script needs a passcode of your own" | `PASSCODE` is still the example, or shorter than 6 characters. Change it and deploy a new version. |
 | "Couldn't reach the sheet." | The link in `config.ts` must end in `/exec`, and "Who has access" must be **Anyone**. Check your connection too. |
 | A red cross in the Actions tab | Check that Settings > Pages > Source is **GitHub Actions**. Then open the failed run and press **Re-run jobs**. If you just edited `config.ts`, look for a missing quote mark. |
 | The site shows an old version | Press the round arrow at the top. GitHub can take up to 10 minutes. |
