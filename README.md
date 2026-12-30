@@ -97,6 +97,7 @@ React, Vite and TypeScript, hosted on GitHub Pages. You need Node 22.
 npm install
 npm run dev      # add ?demo to the address for sample data
 npm run build    # type check and build
+npm test         # build, then use the site in Chrome with a pretend sheet
 ```
 
 - `apps-script/Code.gs` is the script in the sheet. `src/sheets.ts` talks to it, and `src/demo.ts` is the same interface on sample data.

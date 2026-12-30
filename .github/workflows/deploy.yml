@@ -27,7 +27,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      # builds the site and tries it out; if that fails, the last good version stays up
+      - run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
